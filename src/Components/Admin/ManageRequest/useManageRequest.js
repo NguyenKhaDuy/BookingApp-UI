@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
-import getCookie from '../../../utils/getToken';
-import { API_BASE_URL } from '../../../utils/api.js';
+import apiClient from '../../../utils/apiClient';
+
 export default function useManageRequest() {
     const [requests, setRequests] = useState([]);
     const [loading, setLoading] = useState(false);
@@ -15,60 +15,111 @@ export default function useManageRequest() {
     const [open, setOpen] = useState(false);
     const [detail, setDetail] = useState(null);
 
-    const token = getCookie('token');
+    // ==========================================
+    // LẤY DANH SÁCH YÊU CẦU SỬA CHỮA
+    // ==========================================
 
-    // Fetch API
-    const loadData = async (p) => {
+    const loadData = async (pageIndex, signal) => {
         try {
             setLoading(true);
-            const res = await fetch(`${API_BASE_URL}/admin/request/?pageNo=${p + 1}`, {
-                headers: { Authorization: token ? `Bearer ${token}` : '' },
+
+            const res = await apiClient.get('/admin/request/', {
+                params: {
+                    pageNo: pageIndex + 1,
+                },
+                signal,
             });
-            const json = await res.json();
-            console.log(json.data);
-            setRequests(json.data || []);
-            setTotalPages(json.total_page || 0);
-            setLoading(false);
-        } catch (err) {
-            console.log(err);
-            setLoading(false);
+
+            if (signal?.aborted) return;
+
+            const json = res.data;
+
+            setRequests(
+                Array.isArray(json?.data) ? json.data : []
+            );
+
+            setTotalPages(Number(json?.total_page) || 0);
+        } catch (error) {
+            if (signal?.aborted || error.code === 'ERR_CANCELED') {
+                return;
+            }
+
+            console.error(
+                'Lỗi tải danh sách yêu cầu:',
+                error.response?.data?.message || error.message
+            );
+
+            setRequests([]);
+            setTotalPages(0);
+        } finally {
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
 
+    // ==========================================
+    // TẢI DỮ LIỆU KHI THAY ĐỔI TRANG
+    // ==========================================
+
     useEffect(() => {
-        loadData(page);
+        const controller = new AbortController();
+
+        loadData(page, controller.signal);
+
+        return () => controller.abort();
     }, [page]);
 
-    const filteredRequests = requests.filter((r) => {
-        let ok = true;
+    // ==========================================
+    // TÌM KIẾM VÀ LỌC YÊU CẦU
+    // ==========================================
 
-        if (search.trim() !== '') {
-            ok =
-                ok &&
-                (r.customer?.full_name?.toLowerCase().includes(search.toLowerCase()) ||
-                    r.id_request?.toString().includes(search));
-        }
-        if (statusFilter.trim() !== '') {
-            ok = ok && r.status_code === statusFilter;
-        }
-        return ok;
+    const keyword = search.trim().toLowerCase();
+
+    const filteredRequests = requests.filter((request) => {
+        const matchesSearch =
+            !keyword ||
+            (request.customer?.full_name || '')
+                .toLowerCase()
+                .includes(keyword) ||
+            String(request.id_request ?? '')
+                .toLowerCase()
+                .includes(keyword);
+
+        const matchesStatus =
+            !statusFilter.trim() ||
+            request.status_code === statusFilter;
+
+        return matchesSearch && matchesStatus;
     });
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         requests,
         loading,
+
         preview,
         setPreview,
+
         page,
         setPage,
         totalPages,
+
         search,
         setSearch,
+
         statusFilter,
         setStatusFilter,
+
         open,
         setOpen,
+
         detail,
         setDetail,
+
         filteredRequests,
     };
 }

@@ -5,9 +5,8 @@ import RequestDetailModal from '../RequestDetailModal/RequestDetailModal';
 import RatingModal from '../RatingModal/RatingModal';
 import { addWebSocketListener } from '../../../utils/stompClient';
 import { useToast } from '../../../Context/ToastContext';
-import getCookie from '../../../utils/getToken';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
-import { API_BASE_URL } from '../../../utils/api.js';
+import apiClient from '../../../utils/apiClient';
 import { Wrench, FileText, MapPin, CalendarDays, UserRound } from 'lucide-react';
 
 export default function RepairStatusPage() {
@@ -32,24 +31,23 @@ export default function RepairStatusPage() {
         try {
             setLoading(true);
 
-            const token = getCookie('token');
             const user = JSON.parse(localStorage.getItem('user'));
 
-            if (!token || !user?.id_user) return;
+            if (!user?.id_user) return;
 
-            const res = await fetch(`${API_BASE_URL}/customer/request/id_customer=${user.id_user}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            const res = await apiClient.get(
+                `/customer/request/id_customer=${encodeURIComponent(user.id_user)}`,
+            );
 
-            const json = await res.json();
+            const json = res.data;
 
             if (json.message === 'Success') {
-                setRequests(json.data);
+                setRequests(Array.isArray(json.data) ? json.data : []);
             } else {
                 showToast(json.message || 'Không lấy được danh sách yêu cầu', 'error');
             }
-        } catch {
-            showToast('Lỗi kết nối server', 'error');
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Lỗi kết nối server', 'error');
         } finally {
             setLoading(false);
         }
@@ -62,15 +60,15 @@ export default function RepairStatusPage() {
 
     /* CREATE REQUEST */
     useEffect(() => {
-        if (!formData) return;
+        if (!formData) {
+            hasCreatedRef.current = false;
+            return;
+        }
         if (hasCreatedRef.current) return;
         hasCreatedRef.current = true;
 
         const createRequest = async () => {
             try {
-                const token = getCookie('token');
-                if (!token) return;
-
                 const fd = new FormData();
                 Object.keys(formData).forEach((key) => {
                     fd.append(key, formData[key]);
@@ -84,13 +82,9 @@ export default function RepairStatusPage() {
 
                 setLoadingOverLay(true);
 
-                const res = await fetch(`${API_BASE_URL}/customer/request/`, {
-                    method: 'POST',
-                    headers: { Authorization: `Bearer ${token}` },
-                    body: fd,
-                });
+                const res = await apiClient.post('/customer/request/', fd);
 
-                const data = await res.json();
+                const data = res.data;
 
                 if (data.message === 'SUCCESS') {
                     await fetchRequests();
@@ -99,8 +93,8 @@ export default function RepairStatusPage() {
                     showToast(data.message || 'Tạo yêu cầu thất bại', 'error');
                     setActive('CANCEL');
                 }
-            } catch {
-                showToast('Lỗi hệ thống', 'error');
+            } catch (error) {
+                showToast(error.response?.data?.message || 'Lỗi hệ thống', 'error');
                 setActive('CANCEL');
             } finally {
                 navigate(location.pathname, { replace: true, state: {} });
@@ -172,25 +166,20 @@ export default function RepairStatusPage() {
 
     /* CANCEL */
     const handleCancelRequest = async (id) => {
+        if (!id || loadingOverLay) return;
+
         try {
-            const token = getCookie('token');
 
             setLoadingOverLay(true);
 
-            const res = await fetch(`${API_BASE_URL}/customer/request/cancel/id=${id}`, {
-                method: 'PUT',
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            await apiClient.put(
+                `/customer/request/cancel/id=${encodeURIComponent(id)}`,
+                null,
+            );
 
-            if (!res.ok) {
-                const err = await res.json();
-                showToast(err.message || 'Hủy yêu cầu thất bại', 'error');
-                return;
-            }
-
-            fetchRequests();
-        } catch {
-            showToast('Có lỗi xảy ra', 'error');
+            await fetchRequests();
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Hủy yêu cầu thất bại', 'error');
         } finally {
             setLoadingOverLay(false);
         }

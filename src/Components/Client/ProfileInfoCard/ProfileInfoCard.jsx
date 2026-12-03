@@ -1,80 +1,104 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
 import { useToast } from '../../../Context/ToastContext';
-import getCookie from '../../../utils/getToken';
-import { API_BASE_URL } from "../../../utils/api.js";
 import { formatDateForInput } from '../../../utils/formatDate.js';
+import apiClient from '../../../utils/apiClient';
 
 export default function ProfileInfo({ profile, onProfileUpdated }) {
     const [formData, setFormData] = useState({});
-    const [isDirty, setIsDirty] = useState(false);
+    const [originalData, setOriginalData] = useState({});
     const [loading, setLoading] = useState(false);
+
     const { showToast } = useToast();
 
-    useEffect(() => {
-        if (profile) {
-            setFormData({
-                full_name: profile.full_name || '',
-                phone_number: profile.phone_number || '',
-                email: profile.email || '',
-                gender: profile.gender || '',
-                address: profile.address || '',
-                date_of_birth: formatDateForInput(profile.dob),
-            });
-            setIsDirty(false);
-        }
-    }, [profile]);
-
+    /* INIT FORM */
     useEffect(() => {
         if (!profile) return;
 
-        const changed =
-            formData.full_name !== profile.full_name ||
-            formData.phone_number !== profile.phone_number ||
-            formData.gender !== profile.gender ||
-            formData.address !== profile.address ||
-            formData.date_of_birth !== formatDateForInput(profile.dob);
+        const data = {
+            full_name: profile.full_name || '',
+            phone_number: profile.phone_number || '',
+            email: profile.email || '',
+            gender: profile.gender || '',
+            address: profile.address || '',
+            date_of_birth: formatDateForInput(profile.dob) || '',
+        };
 
-        setIsDirty(changed);
-    }, [formData, profile]);
+        setFormData(data);
+        setOriginalData(data);
+    }, [profile]);
 
+    /* CHECK CHANGE */
+    const isDirty = Object.keys(originalData).some(
+        (key) => formData[key] !== originalData[key],
+    );
+
+    /* HANDLE CHANGE */
     const handleChange = (e) => {
         const { name, value } = e.target;
+
         setFormData((prev) => ({
             ...prev,
             [name]: value,
         }));
     };
 
+    /* UPDATE PROFILE */
     const handleSubmit = async () => {
-        if (!isDirty) return;
+        if (!isDirty || loading) return;
+
+        if (!profile?.id_user) {
+            showToast('Không tìm thấy thông tin người dùng', 'error');
+            return;
+        }
+
+        if (!formData.full_name?.trim()) {
+            showToast('Vui lòng nhập họ và tên', 'error');
+            return;
+        }
+
+        if (!formData.phone_number?.trim()) {
+            showToast('Vui lòng nhập số điện thoại', 'error');
+            return;
+        }
 
         try {
             setLoading(true);
 
-            const token = getCookie('token');
-            const user = JSON.parse(localStorage.getItem('user'));
-
             const payload = {
-                id_user: user.id_user,
-                full_name: formData.full_name,
-                phone_number: formData.phone_number,
-                address: formData.address,
+                id_user: profile.id_user,
+                full_name: formData.full_name.trim(),
+                phone_number: formData.phone_number.trim(),
+                address: formData.address.trim(),
                 gender: formData.gender,
                 dob: formData.date_of_birth,
             };
 
-            await axios.put(`${API_BASE_URL}/customer/profile/`, payload, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            });
+            const res = await apiClient.put(
+                '/customer/profile/',
+                payload,
+            );
 
-            showToast('Cập nhật thông tin thành công', 'success');
-            setIsDirty(false);
-            onProfileUpdated && onProfileUpdated(); // reload profile
+            setOriginalData({ ...formData });
+
+            showToast(
+                res.data?.message || 'Cập nhật thông tin thành công',
+                'success',
+            );
+
+            // Reload profile ở component cha
+            if (onProfileUpdated) {
+                try {
+                    await onProfileUpdated();
+                } catch (error) {
+                    console.error('Lỗi tải lại hồ sơ:', error);
+                }
+            }
         } catch (error) {
-            showToast('Cập nhật thất bại', 'error');
+            showToast(
+                error.response?.data?.message ||
+                    'Cập nhật thông tin thất bại',
+                'error',
+            );
         } finally {
             setLoading(false);
         }
@@ -84,40 +108,75 @@ export default function ProfileInfo({ profile, onProfileUpdated }) {
 
     return (
         <div className="bg-white p-6 rounded-xl shadow">
-            <h2 className="text-xl font-bold mb-4">Thông tin cá nhân</h2>
+            <h2 className="text-xl font-bold mb-4">
+                Thông tin cá nhân
+            </h2>
 
             <div className="grid md:grid-cols-2 gap-4">
+                {/* HỌ VÀ TÊN */}
                 <div>
-                    <label className="text-sm text-gray-500">Họ và tên</label>
+                    <label className="text-sm text-gray-500">
+                        Họ và tên
+                    </label>
+
                     <input
                         name="full_name"
                         value={formData.full_name ?? ''}
                         onChange={handleChange}
-                        className="mt-1 w-full p-4 rounded-xl border border-gray-300 outline-orange-500"
+                        disabled={loading}
+                        className="
+                            mt-1 w-full p-4 rounded-xl
+                            border border-gray-300
+                            outline-orange-500
+                            disabled:bg-gray-100
+                        "
                     />
                 </div>
 
+                {/* SỐ ĐIỆN THOẠI */}
                 <div>
-                    <label className="text-sm text-gray-500">Số điện thoại</label>
+                    <label className="text-sm text-gray-500">
+                        Số điện thoại
+                    </label>
+
                     <input
+                        type="tel"
                         name="phone_number"
                         value={formData.phone_number ?? ''}
                         onChange={handleChange}
-                        className="mt-1 w-full p-4 rounded-xl border border-gray-300 outline-orange-500"
+                        disabled={loading}
+                        className="
+                            mt-1 w-full p-4 rounded-xl
+                            border border-gray-300
+                            outline-orange-500
+                            disabled:bg-gray-100
+                        "
                     />
                 </div>
 
+                {/* NGÀY SINH */}
                 <div>
-                    <label className="text-sm text-gray-500">Ngày sinh</label>
+                    <label className="text-sm text-gray-500">
+                        Ngày sinh
+                    </label>
 
                     <div className="relative">
-                        {/* Ô hiển thị DD/MM/YYYY */}
+                        {/* Hiển thị DD/MM/YYYY */}
                         <input
                             type="text"
-                            value={formData.date_of_birth ? formData.date_of_birth.split('-').reverse().join('/') : ''}
+                            value={
+                                formData.date_of_birth
+                                    ? formData.date_of_birth
+                                          .split('-')
+                                          .reverse()
+                                          .join('/')
+                                    : ''
+                            }
                             readOnly
+                            disabled={loading}
                             onClick={(e) => {
-                                const dateInput = e.currentTarget.nextElementSibling;
+                                const dateInput =
+                                    e.currentTarget.nextElementSibling;
 
                                 if (dateInput?.showPicker) {
                                     dateInput.showPicker();
@@ -126,51 +185,79 @@ export default function ProfileInfo({ profile, onProfileUpdated }) {
                                 }
                             }}
                             placeholder="DD/MM/YYYY"
-                            className="mt-1 w-full p-4 rounded-xl border border-gray-300 outline-orange-500 cursor-pointer"
+                            className="
+                                mt-1 w-full p-4 rounded-xl
+                                border border-gray-300
+                                outline-orange-500
+                                cursor-pointer
+                                disabled:bg-gray-100
+                            "
                         />
 
-                        {/* Input date dùng để mở lịch */}
+                        {/* INPUT DATE */}
                         <input
                             type="date"
+                            name="date_of_birth"
                             value={formData.date_of_birth || ''}
-                            onChange={(e) => {
-                                setFormData((prev) => ({
-                                    ...prev,
-                                    date_of_birth: e.target.value,
-                                }));
-                            }}
-                            className="absolute right-3 top-1/2 opacity-0 w-8 h-8 cursor-pointer"
+                            onChange={handleChange}
+                            disabled={loading}
+                            className="
+                                absolute right-3 top-1/2
+                                opacity-0 w-8 h-8 cursor-pointer
+                            "
                         />
                     </div>
                 </div>
 
+                {/* GIỚI TÍNH */}
                 <div>
-                    <label className="text-sm text-gray-500">Giới tính</label>
+                    <label className="text-sm text-gray-500">
+                        Giới tính
+                    </label>
+
                     <input
                         name="gender"
                         value={formData.gender ?? ''}
                         onChange={handleChange}
-                        className="mt-1 w-full p-4 rounded-xl border border-gray-300 outline-orange-500"
+                        disabled={loading}
+                        className="
+                            mt-1 w-full p-4 rounded-xl
+                            border border-gray-300
+                            outline-orange-500
+                            disabled:bg-gray-100
+                        "
                     />
                 </div>
 
+                {/* ĐỊA CHỈ */}
                 <div className="md:col-span-2">
-                    <label className="text-sm text-gray-500">Địa chỉ</label>
+                    <label className="text-sm text-gray-500">
+                        Địa chỉ
+                    </label>
+
                     <input
                         name="address"
                         value={formData.address ?? ''}
                         onChange={handleChange}
-                        className="mt-1 w-full p-4 rounded-xl border border-gray-300 outline-orange-500"
+                        disabled={loading}
+                        className="
+                            mt-1 w-full p-4 rounded-xl
+                            border border-gray-300
+                            outline-orange-500
+                            disabled:bg-gray-100
+                        "
                     />
                 </div>
             </div>
 
-            {/*  SAVE BUTTON  */}
+            {/* SAVE BUTTON */}
             <button
+                type="button"
                 onClick={handleSubmit}
                 disabled={!isDirty || loading}
                 className={`
-                    mt-5 w-full py-3 rounded-xl font-semibold transition
+                    mt-5 w-full py-3 rounded-xl
+                    font-semibold transition
                     ${
                         isDirty && !loading
                             ? 'bg-orange-500 text-white hover:bg-orange-600'

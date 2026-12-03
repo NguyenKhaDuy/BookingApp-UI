@@ -1,7 +1,5 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
-import getCookie from '../../../utils/getToken';
-import { API_BASE_URL } from '../../../utils/api';
+import apiClient from '../../../utils/apiClient';
 import { ResponsiveContainer, BarChart, Bar, CartesianGrid, XAxis, YAxis, Tooltip, LabelList } from 'recharts';
 import { motion } from 'framer-motion';
 import { Legend } from 'recharts';
@@ -27,113 +25,89 @@ export default function TechnicianDashboard() {
     const [revenueChart, setRevenueChart] = useState([]);
     const [requestChart, setRequestChart] = useState([]);
 
+    const technicianId = (() => {
+        try {
+            return JSON.parse(localStorage.getItem('user'))?.id_user ?? null;
+        } catch {
+            return null;
+        }
+    })();
+
+    // Thống kê tháng hiện tại
     useEffect(() => {
+        const controller = new AbortController();
+        const fetchStatistic = async () => {
+            if (!technicianId) {
+                setLoading(false);
+                return;
+            }
+            try {
+                setLoading(true);
+                const id = encodeURIComponent(technicianId);
+                const config = { signal: controller.signal };
+                const [statisticRes, revenueRes] = await Promise.all([
+                    apiClient.get(`/technician/statistic/request/idTechnician=${id}`, config),
+                    apiClient.get(`/technician/statistic/revenue/idTechnician=${id}`, config),
+                ]);
+                if (controller.signal.aborted) return;
+                setStatistic((prev) => ({ ...prev, ...statisticRes.data }));
+                setRevenue((prev) => ({ ...prev, ...revenueRes.data }));
+            } catch (error) {
+                if (!controller.signal.aborted) console.error('Lỗi tải thống kê:', error);
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
+            }
+        };
         fetchStatistic();
-    }, []);
+        return () => controller.abort();
+    }, [technicianId]);
 
+    // Biểu đồ theo năm được chọn
     useEffect(() => {
-        fetchRevenueChart(selectedYear);
-        fetchRequestChart(selectedYear);
-    }, [selectedYear]);
+        if (!technicianId) return;
+        const controller = new AbortController();
+        const payload = { year: selectedYear, idTechnician: technicianId };
+        const config = { signal: controller.signal };
+        setRevenueChart([]);
+        setRequestChart([]);
 
-    const fetchStatistic = async () => {
-        try {
-            const token = getCookie('token');
+        const fetchRevenueChart = async () => {
+            try {
+                const res = await apiClient.post('/technician/statistic/revenue/', payload, config);
+                const data = Array.isArray(res.data?.revenueDTOS) ? res.data.revenueDTOS : [];
+                const chartData = Array.from({ length: 12 }, (_, index) => {
+                    const item = data.find((x) => Number(x.month) === index + 1);
+                    return { month: `T${index + 1}`, revenue: item?.totalRevenue ?? 0 };
+                });
+                if (!controller.signal.aborted) setRevenueChart(chartData);
+            } catch (error) {
+                if (!controller.signal.aborted) console.error('Lỗi tải biểu đồ doanh thu:', error);
+            }
+        };
 
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            const technicianId = payload.id;
-
-            const headers = {
-                Authorization: `Bearer ${token}`,
-            };
-
-            const [statisticRes, revenueRes] = await Promise.all([
-                axios.get(`${API_BASE_URL}/technician/statistic/request/idTechnician=${technicianId}`, { headers }),
-                axios.get(`${API_BASE_URL}/technician/statistic/revenue/idTechnician=${technicianId}`, { headers }),
-            ]);
-
-            setStatistic(statisticRes.data);
-            setRevenue(revenueRes.data);
-        } catch (err) {
-            console.error(err);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    const fetchRevenueChart = async (year = selectedYear) => {
-        try {
-            const token = getCookie('token');
-
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            const technicianId = payload.id;
-
-            const res = await axios.post(
-                `${API_BASE_URL}/technician/statistic/revenue/`,
-                {
-                    year,
-                    idTechnician: technicianId,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                },
-            );
-
-            const chartData = Array.from({ length: 12 }, (_, index) => {
-                const item = res.data.revenueDTOS.find((x) => x.month === index + 1);
-
-                return {
-                    month: `T${index + 1}`,
-                    revenue: item?.totalRevenue ?? 0,
-                };
-            });
-
-            setRevenueChart(chartData);
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
-    const fetchRequestChart = async (year = selectedYear) => {
-        try {
-            const token = getCookie('token');
-
-            const payload = JSON.parse(atob(token.split('.')[1]));
-            const technicianId = payload.id;
-
-            const res = await axios.post(
-                `${API_BASE_URL}/technician/statistic/request/`,
-                {
-                    year,
-                    idTechnician: technicianId,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                },
-            );
-
-            const chartData = Array.from({ length: 12 }, (_, index) => {
-                const item = res.data.statisticTechnicianDTOS.find((x) => x.month === index + 1);
-
-                return {
-                    month: `T${index + 1}`,
-                    receiving: item?.requestReceiving ?? 0,
-                    received: item?.requestReceived ?? 0,
-                    completed: item?.requestCompleted ?? 0,
-                    incompleted: item?.requestIncompleted ?? 0,
-                };
-            });
-
-            setRequestChart(chartData);
-        } catch (err) {
-            console.error(err);
-        }
-    };
-
+        const fetchRequestChart = async () => {
+            try {
+                const res = await apiClient.post('/technician/statistic/request/', payload, config);
+                const data = Array.isArray(res.data?.statisticTechnicianDTOS) ? res.data.statisticTechnicianDTOS : [];
+                const chartData = Array.from({ length: 12 }, (_, index) => {
+                    const item = data.find((x) => Number(x.month) === index + 1);
+                    return {
+                        month: `T${index + 1}`,
+                        receiving: item?.requestReceiving ?? 0,
+                        received: item?.requestReceived ?? 0,
+                        completed: item?.requestCompleted ?? 0,
+                        incompleted: item?.requestIncompleted ?? 0,
+                    };
+                });
+                if (!controller.signal.aborted) setRequestChart(chartData);
+            } catch (error) {
+                if (!controller.signal.aborted) console.error('Lỗi tải biểu đồ đơn hàng:', error);
+            }
+        };
+        fetchRevenueChart();
+        fetchRequestChart();
+        return () => controller.abort();
+    }, [technicianId, selectedYear]);
 
     const formatMoney = (value) => {
         return Number(value || 0).toLocaleString('vi-VN') + ' đ';
@@ -157,7 +131,7 @@ export default function TechnicianDashboard() {
                         <h1 className="text-3xl font-bold">Dashboard Kỹ thuật viên</h1>
                         <p className="mt-1 text-white/80">
                             Tổng quan hoạt động tháng <span className="font-semibold">{statistic.month}</span> /{' '}
-                            {selectedYear}
+                            {currentYear}
                         </p>
                     </div>
                 </div>
@@ -165,7 +139,7 @@ export default function TechnicianDashboard() {
                 <div className="rounded-xl bg-white/15 px-5 py-3 text-center backdrop-blur">
                     <p className="text-sm text-white/70">Thời gian</p>
                     <p className="text-xl font-bold">
-                        {statistic.month}/{selectedYear}
+                        {statistic.month}/{currentYear}
                     </p>
                 </div>
             </div>

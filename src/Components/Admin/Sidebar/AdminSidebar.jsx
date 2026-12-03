@@ -1,4 +1,3 @@
-
 import {
     Menu,
     ClipboardList,
@@ -21,28 +20,28 @@ import {
     MessageSquareText,
     BookOpen,
     Tags,
-    TicketPercent, 
+    TicketPercent,
     Gift,
-    UserRoundCog
+    UserRoundCog,
 } from 'lucide-react';
 
 import logo from '../../../assets/logo.png';
+
 import { useContext, useEffect, useState } from 'react';
-import { UserContext } from '../../../Context/UserContext';
 import { useNavigate } from 'react-router-dom';
+
+import { UserContext } from '../../../Context/UserContext';
+import { useToast } from '../../../Context/ToastContext';
+
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
 
-export default function AdminSidebar({
-    active,
-    setActive,
-    open,
-    setOpen,
-}) {
-    const navigate = useNavigate();
-    const { setUser } = useContext(UserContext);
-    const [loading, setLoading] = useState(false);
+import apiClient from '../../../utils/apiClient';
 
-    const menu = [
+// ==========================================
+// DANH SÁCH MENU
+// ==========================================
+
+const menu = [
     {
         key: 'dashboard',
         label: 'Dashboard',
@@ -71,27 +70,27 @@ export default function AdminSidebar({
         ],
     },
     {
-    key: 'users',
-    label: 'Người dùng',
-    icon: Users,
-    submenu: [
-        {
-            key: 'users-customer',
-            label: 'Khách hàng',
-            icon: User,
-        },
-        {
-            key: 'users-technician',
-            label: 'Thợ',
-            icon: Wrench,
-        },
-        {
-            key: 'users-staff',
-            label: 'Nhân viên',
-            icon: UserRoundCog,
-        },
-    ],
-},
+        key: 'users',
+        label: 'Người dùng',
+        icon: Users,
+        submenu: [
+            {
+                key: 'users-customer',
+                label: 'Khách hàng',
+                icon: User,
+            },
+            {
+                key: 'users-technician',
+                label: 'Thợ',
+                icon: Wrench,
+            },
+            {
+                key: 'users-staff',
+                label: 'Nhân viên',
+                icon: UserRoundCog,
+            },
+        ],
+    },
     {
         key: 'manage-level',
         label: 'Quản lí Level',
@@ -163,7 +162,29 @@ export default function AdminSidebar({
         icon: ListChecks,
     },
 ];
+
+// ==========================================
+// ADMIN SIDEBAR
+// ==========================================
+
+export default function AdminSidebar({
+    active,
+    setActive,
+    open,
+    setOpen,
+}) {
+    const navigate = useNavigate();
+
+    const { setUser } = useContext(UserContext);
+    const { showToast } = useToast();
+
+    const [loading, setLoading] = useState(false);
+
     const [openSubmenus, setOpenSubmenus] = useState({});
+
+    // ======================================
+    // TỰ ĐỘNG MỞ MENU CHA
+    // ======================================
 
     useEffect(() => {
         const parent = menu.find((item) =>
@@ -178,6 +199,10 @@ export default function AdminSidebar({
         }
     }, [active]);
 
+    // ======================================
+    // ĐÓNG / MỞ SUBMENU
+    // ======================================
+
     const toggleSubmenu = (key) => {
         if (!open) {
             setOpen(true);
@@ -189,20 +214,75 @@ export default function AdminSidebar({
         }));
     };
 
+    // ======================================
+    // CHỌN MENU
+    // ======================================
+
     const handleSelect = (key) => {
         setActive(key);
     };
 
-    const handleLogout = () => {
-        setLoading(true);
+    // ======================================
+    // ĐĂNG XUẤT
+    // ======================================
 
-        localStorage.removeItem('user');
-        document.cookie =
-            'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+    const handleLogout = async () => {
+        if (loading) return;
 
-        setUser(null);
-        navigate('/login', { replace: true });
+        try {
+            setLoading(true);
+
+            // Gọi API đăng xuất
+            // Backend thu hồi Refresh Token
+            // và xóa Access Token, Refresh Token Cookie
+            const response = await apiClient.post('/logout/');
+
+            // Xóa thông tin người dùng
+            localStorage.removeItem('user');
+
+            // Xóa trạng thái menu Admin
+            localStorage.removeItem('adminActiveMenu');
+
+            // Xóa Access Token nếu vẫn còn
+            document.cookie = 'token=; Max-Age=0; path=/;';
+
+            // Cập nhật UserContext
+            setUser(null);
+
+            // Thông báo thành công
+            showToast(
+                'Đăng xuất thành công!',
+                'success'
+            );
+
+            console.log(
+                '[LOGOUT]',
+                response.data?.message
+            );
+
+            // Chuyển về trang đăng nhập
+            navigate('/login', {
+                replace: true,
+            });
+        } catch (error) {
+            console.error(
+                '[LOGOUT ERROR]',
+                error.response?.data || error.message
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Đăng xuất thất bại!',
+                'error'
+            );
+        } finally {
+            setLoading(false);
+        }
     };
+
+    // ======================================
+    // GIAO DIỆN
+    // ======================================
 
     return (
         <div
@@ -239,6 +319,7 @@ export default function AdminSidebar({
             <div className="flex-1 overflow-y-auto px-3 py-4 custom-scroll">
                 {menu.map((item) => {
                     const Icon = item.icon;
+
                     const hasSubmenu = Boolean(item.submenu);
 
                     const childActive = item.submenu?.some(
@@ -248,14 +329,23 @@ export default function AdminSidebar({
                     const isActive =
                         active === item.key || childActive;
 
-                    const isExpanded =
-                        Boolean(openSubmenus[item.key]);
+                    const isExpanded = Boolean(
+                        openSubmenus[item.key]
+                    );
 
                     return (
-                        <div key={item.key} className="mb-1">
+                        <div
+                            key={item.key}
+                            className="mb-1"
+                        >
+                            {/* Menu cha */}
                             <button
                                 type="button"
-                                title={!open ? item.label : undefined}
+                                title={
+                                    !open
+                                        ? item.label
+                                        : undefined
+                                }
                                 onClick={() => {
                                     if (hasSubmenu) {
                                         toggleSubmenu(item.key);
@@ -275,7 +365,10 @@ export default function AdminSidebar({
                                 `}
                             >
                                 <div className="flex items-center gap-3 min-w-0">
-                                    <Icon size={20} className="flex-shrink-0" />
+                                    <Icon
+                                        size={20}
+                                        className="flex-shrink-0"
+                                    />
 
                                     {open && (
                                         <span className="truncate">
@@ -288,25 +381,42 @@ export default function AdminSidebar({
                                     <ChevronDown
                                         size={18}
                                         className={`
-                                            flex-shrink-0 transition-transform
-                                            ${isExpanded ? 'rotate-180' : ''}
+                                            flex-shrink-0
+                                            transition-transform
+                                            ${
+                                                isExpanded
+                                                    ? 'rotate-180'
+                                                    : ''
+                                            }
                                         `}
                                     />
                                 )}
                             </button>
 
+                            {/* Menu con */}
                             {hasSubmenu && isExpanded && open && (
-                                <div className="ml-7 mt-1 flex flex-col gap-1 border-l-2 border-orange-100 pl-2">
+                                <div
+                                    className="
+                                        ml-7 mt-1
+                                        flex flex-col gap-1
+                                        border-l-2 border-orange-100
+                                        pl-2
+                                    "
+                                >
                                     {item.submenu.map((sub) => {
                                         const SubIcon = sub.icon;
-                                        const selected = active === sub.key;
+
+                                        const selected =
+                                            active === sub.key;
 
                                         return (
                                             <button
                                                 key={sub.key}
                                                 type="button"
                                                 onClick={() =>
-                                                    handleSelect(sub.key)
+                                                    handleSelect(
+                                                        sub.key
+                                                    )
                                                 }
                                                 className={`
                                                     flex items-center gap-2
@@ -324,7 +434,10 @@ export default function AdminSidebar({
                                                     size={17}
                                                     className="flex-shrink-0"
                                                 />
-                                                <span>{sub.label}</span>
+
+                                                <span>
+                                                    {sub.label}
+                                                </span>
                                             </button>
                                         );
                                     })}
@@ -334,24 +447,37 @@ export default function AdminSidebar({
                     );
                 })}
 
-                {/* Logout */}
+                {/* Đăng xuất */}
                 <button
                     type="button"
                     onClick={handleLogout}
+                    disabled={loading}
                     title={!open ? 'Đăng xuất' : undefined}
                     className="
                         flex items-center gap-3 w-full
                         p-3 mt-3 text-gray-700
                         hover:bg-red-100 hover:text-red-600
                         rounded-lg transition-colors
+                        disabled:opacity-50
+                        disabled:cursor-not-allowed
                     "
                 >
-                    <LogOut size={20} className="flex-shrink-0" />
-                    {open && <span>Đăng xuất</span>}
+                    <LogOut
+                        size={20}
+                        className="flex-shrink-0"
+                    />
+
+                    {open && (
+                        <span>
+                            {loading
+                                ? 'Đang đăng xuất...'
+                                : 'Đăng xuất'}
+                        </span>
+                    )}
                 </button>
             </div>
 
-            {/* Toggle sidebar */}
+            {/* Toggle Sidebar */}
             <button
                 type="button"
                 onClick={() => setOpen(!open)}
@@ -364,6 +490,7 @@ export default function AdminSidebar({
                 <Menu size={18} />
             </button>
 
+            {/* Loading */}
             <LoadingOverlay show={loading} />
         </div>
     );

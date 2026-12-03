@@ -1,10 +1,9 @@
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 import { useEffect, useState } from 'react';
 import { Eye, FileText } from 'lucide-react';
 import InvoiceCreate from '../InvoiceCreate/InvoiceCreate';
 import RepairRequestDetail from '../RepairRequestDetail/RepairRequestDetail';
 import InvoiceDetailModal from '../InvoiceDetailModal/InvoiceDetailModal';
-import getCookie from '../../../utils/getToken';
 import { ChevronLeft, ChevronRight, Wrench } from 'lucide-react'; // >>> ADDED ICON
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
 import { useToast } from '../../../Context/ToastContext';
@@ -20,33 +19,35 @@ export default function RepairRequest() {
     const [page, setPage] = useState(1);
     const [totalPage, setTotalPage] = useState(1);
 
-    const token = getCookie('token');
     const [openStatus, setOpenStatus] = useState(false);
     const [newStatus, setNewStatus] = useState(null);
 
     useEffect(() => {
-        fetchOrders(page);
+        const controller = new AbortController();
+        fetchOrders(page, controller.signal);
+        return () => controller.abort();
     }, [page]);
 
-    const fetchOrders = async (pageNo = 1) => {
+    const fetchOrders = async (pageNo = 1, signal) => {
         try {
             const user = JSON.parse(localStorage.getItem('user'));
             if (!user?.id_user) return;
             setLoading(true);
-            const res = await axios.get(`http://localhost:8082/api/technician/request/id_tech=${user.id_user}`, {
+            const res = await apiClient.get(`/technician/request/id_tech=${encodeURIComponent(user.id_user)}`, {
                 params: { pageNo },
-                headers: { Authorization: `Bearer ${token}` },
+                signal,
             });
 
-            console.log(res.data.data)
-
-            setOrders(res.data?.data || []);
-            setPage(res.data?.current_page || 1);
-            setTotalPage(res.data?.total_page || 1);
+            if (signal?.aborted) return;
+            setOrders(Array.isArray(res.data?.data) ? res.data.data : []);
+            setPage(Number(res.data?.current_page) || pageNo);
+            setTotalPage(Math.max(1, Number(res.data?.total_page) || 1));
         } catch (err) {
+            if (signal?.aborted || err.code === 'ERR_CANCELED') return;
             console.error(err);
+            showToast(err.response?.data?.message || 'Không thể tải đơn hàng', 'error');
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) setLoading(false);
         }
     };
 
@@ -75,24 +76,22 @@ export default function RepairRequest() {
     };
 
     const updateStatusAPI = async () => {
-        if (!newStatus || !selectedOrder) return;
+        if (loading || !newStatus || !selectedOrder) return;
         try {
             setLoading(true);
-            await axios.put(
-                'http://localhost:8082/api/technician/update-staus/request/',
+            await apiClient.put(
+                '/technician/update-staus/request/',
                 {
                     id_request: selectedOrder.id_request,
                     id_status: newStatus,
                 },
-                {
-                    headers: { Authorization: `Bearer ${token}` },
-                },
             );
             setOpenStatus(false);
-            fetchOrders(page);
+            setNewStatus(null);
+            await fetchOrders(page);
             showToast('Cập nhật trạng thái yêu cầu thành công', 'success');
         } catch (err) {
-            showToast('Cập nhật trạng thái yêu cầu không thành công', 'error');
+            showToast(err.response?.data?.message || 'Cập nhật trạng thái yêu cầu không thành công', 'error');
             console.error(err);
         } finally {
             setLoading(false);
@@ -154,6 +153,7 @@ export default function RepairRequest() {
                                                 }
                                                 onClick={() => {
                                                     setSelectedOrder(o);
+                                                    setNewStatus(null);
                                                     setOpenStatus(true);
                                                 }}
                                                 className={`flex items-center gap-2 px-3 h-9 rounded-lg text-sm ${
@@ -256,7 +256,7 @@ export default function RepairRequest() {
                     onClose={() => setOpenInvoice(false)}
                     onSuccess={() => {
                         setOpenInvoice(false);
-                        fetchOrders(page);
+                        return fetchOrders(page);
                     }}
                 />
             )}
@@ -272,8 +272,9 @@ export default function RepairRequest() {
 
                         <select
                             className="w-full border-gray-300 outline-orange-500 border p-2 rounded mb-4"
-                            onChange={(e) => setNewStatus(Number(e.target.value))}
-                            defaultValue=""
+                            onChange={(e) => setNewStatus(e.target.value ? Number(e.target.value) : null)}
+                            value={newStatus ?? ''}
+                            disabled={loading}
                         >
                             <option value="">-- Chọn trạng thái --</option>
 
@@ -303,7 +304,7 @@ export default function RepairRequest() {
                             <button onClick={() => setOpenStatus(false)} className="px-4 py-2 border rounded">
                                 Hủy
                             </button>
-                            <button onClick={updateStatusAPI} className="px-4 py-2 bg-blue-600 text-white rounded">
+                            <button disabled={loading || !newStatus} onClick={updateStatusAPI} className="px-4 py-2 bg-blue-600 text-white rounded">
                                 Lưu
                             </button>
                         </div>

@@ -5,7 +5,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { UserContext } from '../../../Context/UserContext';
 import { useToast } from '../../../Context/ToastContext';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
-import { API_BASE_URL, API_URL_GG } from '../../../utils/api.js';
+import apiClient from '../../../utils/apiClient';
+import { API_URL_GG } from '../../../utils/api.js';
 
 let stompClient = null;
 
@@ -37,87 +38,59 @@ export default function LoginForm() {
         try {
             setLoading(true);
 
-            const res = await axios.post(
-                `${API_BASE_URL}/login/`,
-                form,
-                {
-                    withCredentials: true,
-                }
-            );
+            const res = await apiClient.post('/login/', form);
 
             const roles = res.data.roles || [];
 
             let redirectPath;
 
-            // ADMIN
             if (roles.includes('ADMIN')) {
                 redirectPath = '/admin/home';
-            }
-
-            // STAFF
-            else if (roles.includes('STAFF')) {
+            } else if (roles.includes('STAFF')) {
                 redirectPath = '/staff/home';
-            }
-
-            // TECHNICIAN
-            else if (roles.includes('TECHNICIAN')) {
+            } else if (roles.includes('TECHNICIAN')) {
                 redirectPath = '/technician/home';
-            }
-
-            // CUSTOMER
-            else if (roles.includes('CUSTOMER')) {
+            } else if (roles.includes('CUSTOMER')) {
                 redirectPath = '/';
-            }
+            } else {
+                showToast('Tài khoản chưa được cấp quyền truy cập.', 'error');
 
-            // Không xác định được quyền
-            else {
-                showToast(
-                    'Tài khoản chưa được cấp quyền truy cập.',
-                    'error'
-                );
                 return;
             }
 
-            // Lưu thông tin người dùng
-            localStorage.setItem(
-                'user',
-                JSON.stringify(res.data)
-            );
+            const userData = {
+                ...res.data,
+            };
 
-            setUser(res.data);
+            // Refresh Token chỉ lưu trong HttpOnly Cookie
+            delete userData.refreshToken;
+            delete userData.resfreshToken;
+
+            localStorage.setItem('user', JSON.stringify(userData));
+
+            setUser(userData);
 
             showToast('Đăng nhập thành công', 'success');
 
             navigate(redirectPath, {
                 replace: true,
             });
-
         } catch (error) {
-            showToast(
-                error.response?.data?.message ||
-                    'Sai email hoặc mật khẩu',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Sai email hoặc mật khẩu', 'error');
         } finally {
             setLoading(false);
         }
     };
 
     const handleGoogleLogin = () => {
-        window.location.href =
-            `${API_URL_GG}/oauth2/authorization/google`;
+        window.location.href = `${API_URL_GG}/oauth2/authorization/google`;
     };
 
     return (
-        <form
-            className="w-full space-y-5"
-            onSubmit={handleSubmit}
-        >
+        <form className="w-full space-y-5" onSubmit={handleSubmit}>
             {/* Email */}
             <div className="flex flex-col gap-2">
-                <label className="text-sm font-semibold text-gray-700">
-                    Email
-                </label>
+                <label className="text-sm font-semibold text-gray-700">Email</label>
 
                 <div className="relative">
                     <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
@@ -136,9 +109,7 @@ export default function LoginForm() {
 
             {/* Password */}
             <div className="flex flex-col gap-2">
-                <label className="text-sm font-semibold text-gray-700">
-                    Mật khẩu
-                </label>
+                <label className="text-sm font-semibold text-gray-700">Mật khẩu</label>
 
                 <div className="relative">
                     <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
@@ -155,27 +126,18 @@ export default function LoginForm() {
 
                     <button
                         type="button"
-                        onClick={() =>
-                            setShowPassword(!showPassword)
-                        }
+                        onClick={() => setShowPassword(!showPassword)}
                         className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
                         tabIndex={-1}
                     >
-                        {showPassword ? (
-                            <EyeOff className="h-5 w-5" />
-                        ) : (
-                            <Eye className="h-5 w-5" />
-                        )}
+                        {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                     </button>
                 </div>
             </div>
 
             {/* Quên mật khẩu */}
             <div className="flex justify-end">
-                <Link
-                    to="/forgot-password"
-                    className="text-sm font-semibold text-orange-500 hover:underline"
-                >
+                <Link to="/forgot-password" className="text-sm font-semibold text-orange-500 hover:underline">
                     Quên mật khẩu?
                 </Link>
             </div>
@@ -193,9 +155,7 @@ export default function LoginForm() {
             <div className="flex items-center gap-3">
                 <div className="h-px flex-1 bg-gray-300" />
 
-                <span className="text-sm text-gray-500">
-                    hoặc
-                </span>
+                <span className="text-sm text-gray-500">hoặc</span>
 
                 <div className="h-px flex-1 bg-gray-300" />
             </div>
@@ -207,25 +167,15 @@ export default function LoginForm() {
                 onClick={handleGoogleLogin}
                 className="flex w-full items-center justify-center gap-3 rounded-xl border py-3 transition hover:bg-gray-50 disabled:opacity-60"
             >
-                <img
-                    src="https://developers.google.com/identity/images/g-logo.png"
-                    alt="Google"
-                    className="h-5 w-5"
-                />
+                <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google" className="h-5 w-5" />
 
-                <span className="font-medium">
-                    Đăng nhập bằng Google
-                </span>
+                <span className="font-medium">Đăng nhập bằng Google</span>
             </button>
 
             {/* Đăng ký */}
             <p className="text-center text-sm text-gray-600">
                 Chưa có tài khoản?{' '}
-
-                <Link
-                    to="/register"
-                    className="font-semibold text-orange-500 hover:underline"
-                >
+                <Link to="/register" className="font-semibold text-orange-500 hover:underline">
                     Đăng ký ngay
                 </Link>
             </p>

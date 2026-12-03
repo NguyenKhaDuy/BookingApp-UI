@@ -3,79 +3,185 @@ import ForgotEmailForm from '../../../Components/Client/ForgotEmailForm/ForgotEm
 import OtpForm from '../../../Components/Client/OtpForm/OtpForm';
 import ResetPasswordForm from '../../../Components/Client/ResetPasswordForm/ResetPasswordForm';
 import { useToast } from '../../../Context/ToastContext';
-import axios from 'axios';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
 import { useNavigate } from 'react-router-dom';
-import { API_BASE_URL } from '../../../utils/api';
-import { em } from 'framer-motion/client';
+import apiClient from '../../../utils/apiClient';
+
 export default function ForgotPassword() {
     const [step, setStep] = useState(1);
     const [email, setEmail] = useState('');
-    const { showToast } = useToast();
     const [loading, setLoading] = useState(false);
+
+    const { showToast } = useToast();
     const navigate = useNavigate();
 
-    // Gửi OTP tới email
+    /* SEND OTP */
     const sendOtp = async (userEmail) => {
-        if (!userEmail) {
+        if (loading) return;
+
+        const normalizedEmail = userEmail?.trim();
+
+        if (!normalizedEmail) {
             showToast('Vui lòng nhập email', 'error');
             return;
         }
-        setLoading(true);
+
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+        if (!emailRegex.test(normalizedEmail)) {
+            showToast('Email không hợp lệ', 'error');
+            return;
+        }
+
         try {
-            await axios.post(`${API_BASE_URL}/forgotpassword/send-otp/?email=${userEmail}`);
-            setEmail(userEmail);
-            showToast('Mã OTP đã gửi về email của bạn!', 'success');
+            setLoading(true);
+
+            await apiClient.post(
+                '/forgotpassword/send-otp/',
+                {},
+                {
+                    params: {
+                        email: normalizedEmail,
+                    },
+                },
+            );
+
+            setEmail(normalizedEmail);
+
+            showToast(
+                'Mã OTP đã gửi về email của bạn!',
+                'success',
+            );
+
             setStep(2);
-        } catch (err) {
-            showToast(err?.response?.data?.message || 'Không gửi được OTP', 'error');
+        } catch (error) {
+            console.error(
+                'Lỗi gửi OTP:',
+                error.response?.data || error,
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không gửi được OTP',
+                'error',
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    // Xác thực OTP
+    /* VERIFY OTP */
     const verifyOtp = async (otp) => {
-        if (otp.length !== 6) {
-            showToast('OTP phải có 6 số', 'error');
+        if (loading) return;
+
+        const otpValue = String(otp ?? '').trim();
+
+        if (!/^\d{6}$/.test(otpValue)) {
+            showToast('OTP phải có 6 chữ số', 'error');
             return;
         }
 
-        setLoading(true);
+        if (!email) {
+            showToast(
+                'Không tìm thấy thông tin email',
+                'error',
+            );
+
+            setStep(1);
+            return;
+        }
+
         try {
-            const res = await fetch(`${API_BASE_URL}/verify-otp/`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ otp, email: email, type: "FORGOT_PASSWORD"}),
-            });
-            showToast('Xác thực thành công!', 'success');
+            setLoading(true);
+
+            const payload = {
+                otp: otpValue,
+                email,
+                type: 'FORGOT_PASSWORD',
+            };
+
+            await apiClient.post(
+                '/verify-otp/',
+                payload,
+            );
+
+            showToast(
+                'Xác thực thành công!',
+                'success',
+            );
+
             setStep(3);
-        } catch (err) {
-            showToast(err?.response?.data?.message || 'OTP không đúng', 'error');
+        } catch (error) {
+            console.error(
+                'Lỗi xác thực OTP:',
+                error.response?.data || error,
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'OTP không đúng hoặc đã hết hạn',
+                'error',
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    // Reset password
+    /* RESET PASSWORD */
     const resetPassword = async (newPassword) => {
-        if (!newPassword) {
-            showToast('Vui lòng nhập mật khẩu mới', 'error');
+        if (loading) return;
+
+        if (step !== 3 || !email) {
+            showToast(
+                'Vui lòng xác thực OTP trước',
+                'error',
+            );
             return;
         }
-        setLoading(true);
-        try {
-            await axios.post(`${API_BASE_URL}/forgotpassword/`, {
-                email: email,
-                password: newPassword,
-            });
 
-            showToast('Đổi mật khẩu thành công!', 'success');
-            setStep(1); // reset về bước đầu
-            navigate('/login');
-        } catch (err) {
-            showToast(err?.response?.data?.message || 'Không đổi được mật khẩu', 'error');
+        if (!newPassword || !newPassword.trim()) {
+            showToast(
+                'Vui lòng nhập mật khẩu mới',
+                'error',
+            );
+            return;
+        }
+
+        try {
+            setLoading(true);
+
+            const payload = {
+                email,
+                password: newPassword,
+            };
+
+            await apiClient.post(
+                '/forgotpassword/',
+                payload,
+            );
+
+            showToast(
+                'Đổi mật khẩu thành công!',
+                'success',
+            );
+
+            setEmail('');
+            setStep(1);
+
+            navigate('/login', {
+                replace: true,
+            });
+        } catch (error) {
+            console.error(
+                'Lỗi đặt lại mật khẩu:',
+                error.response?.data || error,
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không đổi được mật khẩu',
+                'error',
+            );
         } finally {
             setLoading(false);
         }
@@ -84,10 +190,30 @@ export default function ForgotPassword() {
     return (
         <div className="flex justify-center items-center min-h-screen bg-gray-50">
             <div className="w-full max-w-md bg-white p-8 rounded-xl shadow">
-                {step === 1 && <ForgotEmailForm onSendOtp={sendOtp} />}
-                {step === 2 && <OtpForm email={email} onVerify={verifyOtp} />}
-                {step === 3 && <ResetPasswordForm onReset={resetPassword} />}
+                {/* STEP 1: SEND OTP */}
+                {step === 1 && (
+                    <ForgotEmailForm
+                        onSendOtp={sendOtp}
+                    />
+                )}
+
+                {/* STEP 2: VERIFY OTP */}
+                {step === 2 && (
+                    <OtpForm
+                        email={email}
+                        onVerify={verifyOtp}
+                    />
+                )}
+
+                {/* STEP 3: RESET PASSWORD */}
+                {step === 3 && (
+                    <ResetPasswordForm
+                        onReset={resetPassword}
+                    />
+                )}
             </div>
+
+            {/* LOADING */}
             <LoadingOverlay show={loading} />
         </div>
     );

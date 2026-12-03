@@ -1,4 +1,4 @@
-import StaffCustomers from '../../../Components/Staff/StaffCustomers/StaffCustomers';
+import StaffCustomers from '../../../Components/Staff/StaffCustomers/StaffCustomer';
 import StaffTechnicians from '../../../Components/Staff/StaffTechnicians/StaffTechnicians';
 import ManageFeedback from '../../../Components/Admin/ManageFeedback/ManageFeedback';
 import NotificationManager from '../../../Components/Staff/NotificationManager/NotificationManager';

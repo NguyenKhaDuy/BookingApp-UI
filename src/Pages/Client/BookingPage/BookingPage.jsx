@@ -28,8 +28,7 @@ import {
 } from "lucide-react";
 
 import { useToast } from "../../../Context/ToastContext";
-import getCookie from "../../../utils/getToken";
-import { API_BASE_URL } from "../../../utils/api";
+import apiClient from "../../../utils/apiClient";
 
 const PHOTON_URL = "https://photon.komoot.io/api/";
 
@@ -139,7 +138,7 @@ export default function BookingTechnicianForm() {
 
   // DATE / TIME
   const [scheduledDate, setScheduledDate] = useState(
-    () => new Date()
+    () => new Date(Date.now() + 30 * 60 * 1000)
   );
 
   const [scheduledTime, setScheduledTime] = useState(() => {
@@ -224,29 +223,8 @@ export default function BookingTechnicianForm() {
     setServiceLoading(true);
 
     try {
-      const response = await fetch(
-        `${API_BASE_URL}/service/all/`
-      );
-
-      const responseText = await response.text();
-
-      let result;
-
-      try {
-        result = responseText ? JSON.parse(responseText) : [];
-      } catch {
-        throw new Error(
-          "API dịch vụ không trả về JSON hợp lệ."
-        );
-      }
-
-      if (!response.ok) {
-        throw new Error(
-          result?.message ||
-            result?.error ||
-            `Lỗi máy chủ: ${response.status}`
-        );
-      }
+      const response = await apiClient.get("/service/all/");
+      const result = response.data;
 
       const list = Array.isArray(result)
         ? result
@@ -267,7 +245,8 @@ export default function BookingTechnicianForm() {
       console.error("Fetch services error:", error);
 
       showToast(
-        error.message || "Không thể tải danh sách dịch vụ",
+        error.response?.data?.message ||
+          error.message || "Không thể tải danh sách dịch vụ",
         "error"
       );
     } finally {
@@ -787,12 +766,10 @@ export default function BookingTechnicianForm() {
   const handleSubmit = () => {
     if (submitting) return;
 
-    const token = getCookie("token");
-
     const idCustomer = getCustomerId();
     const nameCustomer = getCustomerName();
 
-    if (!token || !idCustomer) {
+    if (!idCustomer) {
       navigate("/login", {
         state: {
           from: idTech
@@ -892,7 +869,7 @@ export default function BookingTechnicianForm() {
     }
 
     const formData = {
-      id_service: Number(serviceId),
+      id_service: serviceId,
       id_customer: idCustomer,
       name_customer: nameCustomer,
       location: address.trim(),
@@ -907,7 +884,7 @@ export default function BookingTechnicianForm() {
       formData.id_technician = idTech;
     }
 
-    console.log("FORM DATA:", formData);
+    setSubmitting(true);
 
     navigate("/request", {
       state: {

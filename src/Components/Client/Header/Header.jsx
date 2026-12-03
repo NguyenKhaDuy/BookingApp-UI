@@ -2,7 +2,7 @@ import React, { useEffect, useState, useContext } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Menu, X, Bell } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 import logo from '../../../assets/logo.png';
 import { UserContext } from '../../../Context/UserContext';
 import default_avatar from '../../../assets/default-avatar.jpg';
@@ -10,7 +10,6 @@ import getCookie from '../../../utils/getToken';
 import { connectWebSocket, addWebSocketListener, disconnectWebSocket } from '../../../utils/stompClient';
 import { jwtDecode } from 'jwt-decode';
 import { useToast } from '../../../Context/ToastContext';
-import { API_BASE_URL } from '../../../utils/api.js';
 
 export default function HeaderBooking() {
     const { showToast } = useToast();
@@ -29,9 +28,7 @@ export default function HeaderBooking() {
         if (!user || !user.id_user) return;
 
         try {
-            const res = await axios.get(`${API_BASE_URL}/user/notification/id_user=${user.id_user}`, {
-                withCredentials: true,
-            });
+            const res = await apiClient.get(`/user/notification/id_user=${encodeURIComponent(user.id_user)}`);
 
             if (res.data.data) {
                 const notifs = res.data.data
@@ -100,8 +97,8 @@ export default function HeaderBooking() {
     useEffect(() => {
         const fetchServices = async () => {
             try {
-                const res = await axios.get(`${API_BASE_URL}/service/all/`);
-                setServices(res.data.data);
+                const res = await apiClient.get('/service/all/');
+                setServices(Array.isArray(res.data?.data) ? res.data.data : []);
             } catch (error) {
                 console.error('Failed to fetch services:', error);
             }
@@ -111,14 +108,13 @@ export default function HeaderBooking() {
 
     useEffect(() => {
         const fetchUser = async () => {
+            if (!getCookie('token') && !localStorage.getItem('user')) return;
             try {
-                const res = await axios.get(`${API_BASE_URL}/me/`, { withCredentials: true });
-                if (typeof res.data === 'object') {
+                const res = await apiClient.get('/me/');
+                if (res.data?.id_user) {
                     setUser(res.data);
-                } else {
-                    setUser(null);
+                    localStorage.setItem('user', JSON.stringify(res.data));
                 }
-                localStorage.setItem('user', JSON.stringify(res.data));
             } catch (err) {
                 console.log('Chưa login');
             }
@@ -130,31 +126,23 @@ export default function HeaderBooking() {
         setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, unread: false } : n)));
     };
 
-    // const handleLogout = () => {
-    //     localStorage.removeItem('user');
-    //     setUser(null);
-    //     setAvatarMenuOpen(false);
-    //     navigate('/');
-    //     document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-    // };
-
-    const handleLogout = () => {
-        // Ngắt WebSocket trước khi logout
-        disconnectWebSocket();
-
-        // Xóa thông tin đăng nhập
-        localStorage.removeItem('user');
-
-        // Xóa token cookie
-        document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-
-        setUser(null);
-        setAvatarMenuOpen(false);
-
-        navigate('/');
+    const handleLogout = async () => {
+        try {
+            await apiClient.post('/logout/', {});
+            disconnectWebSocket();
+            localStorage.removeItem('user');
+            document.cookie = 'token=; Max-Age=0; path=/';
+            setUser(null);
+            setNotifications([]);
+            setAvatarMenuOpen(false);
+            navigate('/');
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Đăng xuất thất bại. Vui lòng thử lại.', 'error');
+        }
     };
 
     useEffect(() => {
+        if (!user?.id_user) return;
         const token = getCookie('token');
 
         if (!token) return;
@@ -181,8 +169,9 @@ export default function HeaderBooking() {
 
         return () => {
             unsubscribe();
+            disconnectWebSocket();
         };
-    }, []);
+    }, [user?.id_user]);
 
     useEffect(() => {
         if (!notification) return;

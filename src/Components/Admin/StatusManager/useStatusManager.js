@@ -1,13 +1,12 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
-import getCookie from '../../../utils/getToken';
+import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-import { API_BASE_URL } from '../../../utils/api.js';
 
 export default function useStatusManager() {
+    const { showToast } = useToast();
+
     const [statuses, setStatuses] = useState([]);
     const [loading, setLoading] = useState(false);
-    const { showToast } = useToast();
 
     const [modalOpen, setModalOpen] = useState(false);
     const [editData, setEditData] = useState(null);
@@ -21,30 +20,71 @@ export default function useStatusManager() {
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deleteId, setDeleteId] = useState(null);
 
-    const token = getCookie('token');
+    // ==========================================
+    // LẤY DANH SÁCH TRẠNG THÁI
+    // ==========================================
 
-    const loadData = async (p = 0) => {
+    const loadData = async (pageIndex = 0, signal) => {
         try {
             setLoading(true);
 
-            const res = await axios.get(`${API_BASE_URL}/admin/status/?pageNo=${p + 1}`, {
-                headers: { Authorization: `Bearer ${token}` },
+            const res = await apiClient.get('/admin/status/', {
+                params: {
+                    pageNo: pageIndex + 1,
+                },
+                signal,
             });
 
-            setStatuses(res.data.data || []);
-            setTotalPages(res.data.total_page || 0);
-            setPage(p);
-        } catch (err) {
-            console.error(err);
-            showToast('Không thể tải dữ liệu Status!', 'error');
+            if (signal?.aborted) return;
+
+            const json = res.data;
+
+            setStatuses(
+                Array.isArray(json?.data) ? json.data : []
+            );
+
+            setTotalPages(
+                Number(json?.total_page) || 0
+            );
+
+            setPage(pageIndex);
+        } catch (error) {
+            if (
+                signal?.aborted ||
+                error.code === 'ERR_CANCELED'
+            ) {
+                return;
+            }
+
+            console.error('LOAD STATUS ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không thể tải dữ liệu trạng thái!',
+                'error'
+            );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
 
+    // ==========================================
+    // KHỞI TẠO DỮ LIỆU
+    // ==========================================
+
     useEffect(() => {
-        loadData();
+        const controller = new AbortController();
+
+        loadData(0, controller.signal);
+
+        return () => controller.abort();
     }, []);
+
+    // ==========================================
+    // MỞ MODAL THÊM TRẠNG THÁI
+    // ==========================================
 
     const openAdd = () => {
         setEditData(null);
@@ -53,6 +93,10 @@ export default function useStatusManager() {
         setModalOpen(true);
     };
 
+    // ==========================================
+    // MỞ MODAL CẬP NHẬT TRẠNG THÁI
+    // ==========================================
+
     const openEdit = (item) => {
         setEditData(item);
         setNameStatus(item.nameStatus || '');
@@ -60,81 +104,148 @@ export default function useStatusManager() {
         setModalOpen(true);
     };
 
+    // ==========================================
+    // THÊM / CẬP NHẬT TRẠNG THÁI
+    // ==========================================
+
     const saveModal = async () => {
+        if (loading) return;
+
         if (!nameStatus.trim()) {
-            showToast('Tên trạng thái không được để trống!', 'error');
+            showToast(
+                'Tên trạng thái không được để trống!',
+                'error'
+            );
             return;
         }
+
+        const payload = {
+            id_status: editData?.id_status,
+            nameStatus: nameStatus.trim(),
+            description: description.trim(),
+        };
 
         try {
             setLoading(true);
 
-            const payload = {
-                id_status: editData?.id_status,
-                nameStatus,
-                description,
-            };
+            if (editData) {
+                await apiClient.put(
+                    '/admin/status/',
+                    payload
+                );
+            } else {
+                await apiClient.post(
+                    '/admin/status/',
+                    payload
+                );
+            }
 
-            await axios({
-                method: editData ? 'put' : 'post',
-                url: `${API_BASE_URL}/admin/status/`,
-                data: payload,
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            showToast(
+                editData
+                    ? 'Cập nhật thành công!'
+                    : 'Thêm mới thành công!',
+                'success'
+            );
 
-            showToast(editData ? 'Cập nhật thành công!' : 'Thêm mới thành công!', 'success');
             setModalOpen(false);
-            loadData(page);
-        } catch (err) {
-            console.error(err);
-            showToast('Lưu thất bại!', 'error');
+
+            await loadData(page);
+        } catch (error) {
+            console.error('SAVE STATUS ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Lưu thất bại!',
+                'error'
+            );
         } finally {
             setLoading(false);
         }
     };
+
+    // ==========================================
+    // MỞ MODAL XÁC NHẬN XÓA
+    // ==========================================
 
     const openDeleteConfirm = (id) => {
         setDeleteId(id);
         setConfirmOpen(true);
     };
 
+    // ==========================================
+    // XÓA TRẠNG THÁI
+    // ==========================================
+
     const deleteStatus = async () => {
-        if (!deleteId) return;
+        if (loading || deleteId == null) return;
 
         try {
             setLoading(true);
-            await axios.delete(`${API_BASE_URL}/admin/status/id-status=${deleteId}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
 
-            showToast('Xoá trạng thái thành công!', 'success');
+            await apiClient.delete(
+                `/admin/status/id-status=${encodeURIComponent(deleteId)}`
+            );
+
+            showToast(
+                'Xóa trạng thái thành công!',
+                'success'
+            );
+
             setConfirmOpen(false);
-            loadData(page);
-        } catch (err) {
-            console.error(err);
-            showToast('Xoá thất bại!', 'error');
+            setDeleteId(null);
+
+            // Quay về trang trước nếu xóa phần tử cuối cùng
+            const nextPage =
+                statuses.length === 1 && page > 0
+                    ? page - 1
+                    : page;
+
+            await loadData(nextPage);
+        } catch (error) {
+            console.error('DELETE STATUS ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Xóa thất bại!',
+                'error'
+            );
         } finally {
             setLoading(false);
         }
     };
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         statuses,
         loading,
+
         modalOpen,
         setModalOpen,
+
         editData,
+
         page,
         totalPages,
+
         nameStatus,
         setNameStatus,
+
         description,
         setDescription,
+
         confirmOpen,
         setConfirmOpen,
+
         loadData,
+
         openAdd,
         openEdit,
+
         saveModal,
+
         openDeleteConfirm,
         deleteStatus,
     };

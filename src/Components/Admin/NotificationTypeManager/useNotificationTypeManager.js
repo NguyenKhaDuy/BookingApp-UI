@@ -1,165 +1,276 @@
 import { useState, useEffect } from 'react';
-import axios from 'axios';
-import getCookie from '../../../utils/getToken';
+import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-import { API_BASE_URL } from '../../../utils/api.js';
+
+const EMPTY_FORM = {
+    type: '',
+    description: '',
+};
 
 export default function useNotificationTypeManager() {
     const [data, setData] = useState([]);
     const [page, setPage] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
+
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState(null);
     const [loading, setLoading] = useState(false);
+
     const { showToast } = useToast();
+
     const [form, setForm] = useState({
-        type: '',
-        description: '',
+        ...EMPTY_FORM,
     });
+
     const [confirmDelete, setConfirmDelete] = useState({
         open: false,
         id: null,
     });
 
-    const token = getCookie('token');
+    // ==========================================
+    // LẤY DANH SÁCH LOẠI THÔNG BÁO
+    // ==========================================
 
-    // Load danh sách loại thông báo
-    const loadData = async (pageIndex = 0) => {
+    const loadData = async (pageIndex = 0, signal) => {
         try {
             setLoading(true);
-            const res = await axios.get(`${API_BASE_URL}/admin/notification-type/`, {
-                params: { pageNo: pageIndex + 1 },
-                headers: {
-                    Authorization: token ? `Bearer ${token}` : '',
-                    'Content-Type': 'application/json',
-                },
-                withCredentials: true,
-            });
+
+            const res = await apiClient.get(
+                '/admin/notification-type/',
+                {
+                    params: {
+                        pageNo: pageIndex + 1,
+                    },
+                    signal,
+                }
+            );
+
+            if (signal?.aborted) return;
 
             const json = res.data;
-            setPage(json.current_page - 1);
-            setTotalPages(json.total_page);
-            setData(json.data || []);
+
+            setPage(
+                Math.max(
+                    0,
+                    (Number(json?.current_page) || pageIndex + 1) - 1
+                )
+            );
+
+            setTotalPages(
+                Math.max(1, Number(json?.total_page) || 1)
+            );
+
+            setData(
+                Array.isArray(json?.data) ? json.data : []
+            );
         } catch (error) {
-            console.error('Lỗi load danh sách loại thông báo:', error);
+            if (signal?.aborted || error.code === 'ERR_CANCELED') {
+                return;
+            }
+
+            console.error(
+                'Lỗi load danh sách loại thông báo:',
+                error
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không thể tải danh sách loại thông báo!',
+                'error'
+            );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
+
+    // ==========================================
+    // KHỞI TẠO DỮ LIỆU
+    // ==========================================
 
     useEffect(() => {
-        loadData(0);
+        const controller = new AbortController();
+
+        loadData(0, controller.signal);
+
+        return () => controller.abort();
     }, []);
 
-    // Mở modal thêm
+    // ==========================================
+    // MỞ MODAL THÊM LOẠI THÔNG BÁO
+    // ==========================================
+
     const openAdd = () => {
         setEditing(null);
-        setForm({ type: '', description: '' });
+
+        setForm({
+            ...EMPTY_FORM,
+        });
+
         setModalOpen(true);
     };
 
-    // Mở modal chỉnh sửa
+    // ==========================================
+    // MỞ MODAL CẬP NHẬT LOẠI THÔNG BÁO
+    // ==========================================
+
     const openEdit = (item) => {
         setEditing(item.id);
-        setForm({ type: item.type, description: item.description });
+
+        setForm({
+            type: item.type || '',
+            description: item.description || '',
+        });
+
         setModalOpen(true);
     };
 
-    // API tạo loại thông báo
-    const createType = async () => {
-        try {
-            setLoading(true);
-            const res = await axios.post(`${API_BASE_URL}/admin/notification-type/`, form, {
-                headers: {
-                    Authorization: token ? `Bearer ${token}` : '',
-                    'Content-Type': 'application/json',
-                },
-                withCredentials: true,
-            });
-            loadData(page);
-            setModalOpen(false);
-            showToast('Thêm thành công', 'success');
-        } catch (err) {
-            showToast('Thêm không thành công', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
+    // ==========================================
+    // THÊM / CẬP NHẬT LOẠI THÔNG BÁO
+    // ==========================================
 
-    // API cập nhật loại thông báo
-    const updateType = async () => {
-        try {
-            const body = {
-                id: editing,
-                type: form.type,
-                description: form.description,
-            };
-            setLoading(true);
-            const res = await axios.put(`${API_BASE_URL}/admin/notification-type/`, body, {
-                headers: {
-                    Authorization: token ? `Bearer ${token}` : '',
-                    'Content-Type': 'application/json',
-                },
-                withCredentials: true,
-            });
-            loadData(page);
-            setModalOpen(false);
-            setEditing(null);
-            showToast('Cập nhật thành công', 'success');
-        } catch (err) {
-            console.error('UPDATE ERROR:', err);
-            showToast('Cập nhật không thành công', 'error');
-        } finally {
-            setLoading(false);
-        }
-    };
+    const handleSave = async () => {
+        if (loading) return;
 
-    // Lưu form
-    const handleSave = () => {
         if (!form.type.trim()) {
-            showToast('Loại thông báo không được để trống!', 'error');
+            showToast(
+                'Loại thông báo không được để trống!',
+                'error'
+            );
             return;
         }
-        if (editing) updateType();
-        else createType();
-    };
 
-    // API xóa loại thông báo
-    const confirmDeleteAction = async () => {
-        const id = confirmDelete.id;
+        const isEdit = editing != null;
+
+        const payload = {
+            type: form.type.trim(),
+            description: form.description.trim(),
+        };
+
         try {
             setLoading(true);
-            await axios.delete(`${API_BASE_URL}/admin/notification-type/id-type=${id}`, {
-                headers: {
-                    Authorization: token ? `Bearer ${token}` : '',
-                },
-            });
 
-            showToast('Xóa thành công', 'success');
-            loadData(page);
-        } catch (err) {
-            console.error('DELETE ERROR:', err);
-            showToast('Xóa thất bại', 'error');
+            if (isEdit) {
+                await apiClient.put(
+                    '/admin/notification-type/',
+                    {
+                        id: editing,
+                        ...payload,
+                    }
+                );
+            } else {
+                await apiClient.post(
+                    '/admin/notification-type/',
+                    payload
+                );
+            }
+
+            setModalOpen(false);
+            setEditing(null);
+
+            showToast(
+                isEdit
+                    ? 'Cập nhật thành công!'
+                    : 'Thêm thành công!',
+                'success'
+            );
+
+            await loadData(page);
+        } catch (error) {
+            console.error(
+                'Lỗi lưu loại thông báo:',
+                error
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    (isEdit
+                        ? 'Cập nhật không thành công!'
+                        : 'Thêm không thành công!'),
+                'error'
+            );
         } finally {
-            setConfirmDelete({ open: false, id: null });
             setLoading(false);
         }
     };
+
+    // ==========================================
+    // XÓA LOẠI THÔNG BÁO
+    // ==========================================
+
+    const confirmDeleteAction = async () => {
+        const id = confirmDelete.id;
+
+        if (loading || id == null) return;
+
+        try {
+            setLoading(true);
+
+            await apiClient.delete(
+                `/admin/notification-type/id-type=${encodeURIComponent(id)}`
+            );
+
+            showToast(
+                'Xóa thành công!',
+                'success'
+            );
+
+            // Quay về trang trước nếu xóa phần tử cuối cùng
+            const nextPage =
+                data.length === 1 && page > 0
+                    ? page - 1
+                    : page;
+
+            await loadData(nextPage);
+        } catch (error) {
+            console.error(
+                'Lỗi xóa loại thông báo:',
+                error
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Xóa thất bại!',
+                'error'
+            );
+        } finally {
+            setConfirmDelete({
+                open: false,
+                id: null,
+            });
+
+            setLoading(false);
+        }
+    };
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         data,
+
         page,
         totalPages,
+
         modalOpen,
         setModalOpen,
+
         editing,
         loading,
+
         form,
         setForm,
+
         confirmDelete,
         setConfirmDelete,
+
         loadData,
+
         openAdd,
         openEdit,
+
         handleSave,
         confirmDeleteAction,
     };

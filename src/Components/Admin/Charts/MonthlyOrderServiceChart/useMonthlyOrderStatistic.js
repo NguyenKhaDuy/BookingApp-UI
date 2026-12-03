@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
-import getCookie from '../../../../utils/getToken.js';
-import { API_BASE_URL } from '../../../../utils/api.js';
-import { REQUIRED_STATUSES, normalizeStatus, getResponseData } from './statisticUtils.js';
+import apiClient from '../../../../utils/apiClient';
+
+import {
+    REQUIRED_STATUSES,
+    normalizeStatus,
+    getResponseData,
+} from './statisticUtils.js';
 
 export default function useMonthlyOrderStatistic() {
     const [tab, setTab] = useState('MONTH');
@@ -17,21 +20,27 @@ export default function useMonthlyOrderStatistic() {
     const [loadingStatus, setLoadingStatus] = useState(true);
     const [loading, setLoading] = useState(false);
 
-    const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
+    const years = Array.from(
+        { length: 6 },
+        (_, i) => new Date().getFullYear() - i
+    );
 
-    // Lấy trạng thái từ API
+    // ==========================================
+    // LẤY DANH SÁCH TRẠNG THÁI
+    // ==========================================
+
     useEffect(() => {
+        const controller = new AbortController();
+
         const fetchStatuses = async () => {
             try {
                 setLoadingStatus(true);
 
-                const token = getCookie('token');
-
-                const res = await axios.get(`${API_BASE_URL}/status/`, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
+                const res = await apiClient.get('/status/', {
+                    signal: controller.signal,
                 });
+
+                if (controller.signal.aborted) return;
 
                 const statuses = getResponseData(res);
 
@@ -45,87 +54,89 @@ export default function useMonthlyOrderStatistic() {
 
                 // Mặc định chọn COMPLETED
                 const defaultStatus =
-                    requiredStatuses.find((item) => normalizeStatus(item.nameStatus) === 'COMPLETED') ||
-                    requiredStatuses[0];
+                    requiredStatuses.find(
+                        (item) =>
+                            normalizeStatus(item.nameStatus) === 'COMPLETED'
+                    ) || requiredStatuses[0];
 
                 if (defaultStatus) {
                     setStatusId(defaultStatus.id_status);
                 } else {
                     setStatusId('');
-                    console.warn('Không tìm thấy trạng thái thống kê cần thiết:', statuses);
+
+                    console.warn(
+                        'Không tìm thấy trạng thái thống kê cần thiết:',
+                        statuses
+                    );
                 }
             } catch (error) {
-                console.error('Lỗi lấy danh sách trạng thái:', error);
+                if (controller.signal.aborted) return;
+
+                console.error(
+                    'Lỗi lấy danh sách trạng thái:',
+                    error
+                );
+
                 setStatusList([]);
             } finally {
-                setLoadingStatus(false);
+                if (!controller.signal.aborted) {
+                    setLoadingStatus(false);
+                }
             }
         };
 
         fetchStatuses();
+
+        return () => controller.abort();
     }, []);
 
-    // API thống kê theo tháng
-    const fetchMonthly = async () => {
-        try {
-            const token = getCookie('token');
+    // ==========================================
+    // THỐNG KÊ ĐƠN HÀNG
+    // ==========================================
 
-            const res = await axios.get(`${API_BASE_URL}/admin/statistic/monthlyOrder/`, {
-                params: {
-                    year,
-                    id_status: statusId,
-                },
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            });
-
-            setDataMonth(getResponseData(res));
-        } catch (error) {
-            console.error('Lỗi thống kê đơn hàng theo tháng:', error);
-            setDataMonth([]);
-        }
-    };
-
-    // API thống kê theo dịch vụ
-    const fetchService = async () => {
-        try {
-            const token = getCookie('token');
-
-            const res = await axios.get(`${API_BASE_URL}/admin/statistic/monthlyOrderOfService/`, {
-                params: {
-                    year,
-                    id_status: statusId,
-                },
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            });
-
-            setDataService(getResponseData(res));
-        } catch (error) {
-            console.error('Lỗi thống kê đơn hàng theo dịch vụ:', error);
-            setDataService([]);
-        }
-    };
-
-    // Gọi API thống kê khi thay đổi tab, năm hoặc trạng thái
     useEffect(() => {
         if (!statusId || loadingStatus) return;
 
-        let cancelled = false;
+        const controller = new AbortController();
 
         const fetchData = async () => {
             setLoading(true);
 
             try {
+                const endpoint =
+                    tab === 'MONTH'
+                        ? '/admin/statistic/monthlyOrder/'
+                        : '/admin/statistic/monthlyOrderOfService/';
+
+                const res = await apiClient.get(endpoint, {
+                    params: {
+                        year,
+                        id_status: statusId,
+                    },
+                    signal: controller.signal,
+                });
+
+                if (controller.signal.aborted) return;
+
+                const data = getResponseData(res);
+
                 if (tab === 'MONTH') {
-                    await fetchMonthly();
+                    setDataMonth(data);
                 } else {
-                    await fetchService();
+                    setDataService(data);
+                }
+            } catch (error) {
+                if (controller.signal.aborted) return;
+
+                console.error('Lỗi thống kê đơn hàng:', error);
+
+                if (tab === 'MONTH') {
+                    setDataMonth([]);
+                } else {
+                    setDataService([]);
                 }
             } finally {
-                if (!cancelled) {
+                if (!controller.signal.aborted) {
                     setLoading(false);
                 }
             }
@@ -133,23 +144,31 @@ export default function useMonthlyOrderStatistic() {
 
         fetchData();
 
-        return () => {
-            cancelled = true;
-        };
+        return () => controller.abort();
     }, [tab, year, statusId, loadingStatus]);
 
-    const currentData = tab === 'MONTH' ? dataMonth : dataService;
+    // ==========================================
+    // DỮ LIỆU THEO TAB HIỆN TẠI
+    // ==========================================
+
+    const currentData =
+        tab === 'MONTH' ? dataMonth : dataService;
+
     return {
         tab,
         setTab,
+
         year,
         setYear,
         years,
+
         statusList,
         statusId,
         setStatusId,
+
         loadingStatus,
         loading,
+
         currentData,
         dataMonth,
         dataService,

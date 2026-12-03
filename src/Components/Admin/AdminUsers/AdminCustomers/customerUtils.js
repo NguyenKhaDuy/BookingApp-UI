@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../../../../utils/api';
+import apiClient from '../../../../utils/apiClient';
 
 export const STATUS = {
     ACTIVE: { label: 'Đang hoạt động', style: 'bg-emerald-50 text-emerald-700 border-emerald-100' },
@@ -8,9 +8,20 @@ export const STATUS = {
 };
 export const getStatus = (customer) => customer?.statusAccount ?? customer?.status_account ?? null;
 
-export async function request(path, token, signal) {
-    const res = await fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: `Bearer ${token}` }, signal });
-    const json = await res.json();
-    if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
-    return json;
+export async function request(path, signal) {
+    try {
+        const res = await apiClient.get(path, { signal });
+
+        return res.data;
+    } catch (error) {
+        if (error.code === 'ERR_CANCELED') {
+            throw error;
+        }
+
+        throw new Error(
+            error.response?.data?.message ||
+            error.message ||
+            'Không thể kết nối máy chủ'
+        );
+    }
 }

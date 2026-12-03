@@ -1,7 +1,6 @@
-import React, { useEffect, useState } from 'react';
-import axios from 'axios';
-import getCookie from '../../../../utils/getToken.js';
-import { API_BASE_URL } from '../../../../utils/api.js';
+import { useEffect, useState } from 'react';
+import apiClient from '../../../../utils/apiClient';
+
 export default function useRevenueChart() {
     const [mode, setMode] = useState('DAY');
     const [data, setData] = useState([]);
@@ -12,8 +11,13 @@ export default function useRevenueChart() {
     const [month, setMonth] = useState('');
     const [year, setYear] = useState('');
 
+    // ==========================================
+    // KHỞI TẠO NGÀY HIỆN TẠI
+    // ==========================================
+
     useEffect(() => {
         const today = new Date();
+
         const yyyy = today.getFullYear();
         const mm = String(today.getMonth() + 1).padStart(2, '0');
         const dd = String(today.getDate()).padStart(2, '0');
@@ -24,49 +28,125 @@ export default function useRevenueChart() {
         setYear(yyyy);
     }, []);
 
+    // ==========================================
+    // LẤY DỮ LIỆU THỐNG KÊ DOANH THU
+    // ==========================================
+
     useEffect(() => {
-        const timer = setTimeout(() => fetchData(), 300);
-        return () => clearTimeout(timer);
+        if (
+            (mode === 'DAY' && (!dateFrom || !dateTo)) ||
+            (mode === 'MONTH' && !month) ||
+            (mode === 'YEAR' && !year)
+        ) {
+            setLoading(false);
+            return;
+        }
+
+        const controller = new AbortController();
+
+        const fetchData = async () => {
+            setLoading(true);
+
+            try {
+                let endpoint;
+                let params;
+                let label;
+
+                // Thống kê doanh thu theo ngày
+                if (mode === 'DAY') {
+                    endpoint = '/admin/statistic/revenueOfDay/';
+
+                    params = {
+                        dateFrom,
+                        dateTo,
+                    };
+
+                    label = `${dateFrom} → ${dateTo}`;
+                }
+
+                // Thống kê doanh thu theo tháng
+                else if (mode === 'MONTH') {
+                    endpoint = '/admin/statistic/revenueOfMonth/';
+
+                    params = {
+                        currentMonth: month,
+                    };
+
+                    label = `Tháng ${month}`;
+                }
+
+                // Thống kê doanh thu theo năm
+                else {
+                    endpoint = '/admin/statistic/revenueOfYear/';
+
+                    params = {
+                        currentYear: year,
+                    };
+
+                    label = `Năm ${year}`;
+                }
+
+                const res = await apiClient.get(endpoint, {
+                    params,
+                    signal: controller.signal,
+                });
+
+                if (controller.signal.aborted) return;
+
+                setData([
+                    {
+                        label,
+                        revenue: res.data?.data ?? 0,
+                    },
+                ]);
+            } catch (error) {
+                if (controller.signal.aborted) return;
+
+                console.error(
+                    'Lỗi thống kê doanh thu:',
+                    error
+                );
+
+                setData([]);
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        // Debounce 300ms
+        const timer = setTimeout(() => {
+            fetchData();
+        }, 300);
+
+        return () => {
+            clearTimeout(timer);
+            controller.abort();
+        };
     }, [mode, dateFrom, dateTo, month, year]);
 
-    const fetchData = async () => {
-        setLoading(true);
-        try {
-            const token = getCookie('token');
-            let res;
+    // ==========================================
+    // RETURN
+    // ==========================================
 
-            if (mode === 'DAY') {
-                res = await axios.get(`${API_BASE_URL}/admin/statistic/revenueOfDay/`, {
-                    params: { dateFrom, dateTo },
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-            } else if (mode === 'MONTH') {
-                res = await axios.get(`${API_BASE_URL}/admin/statistic/revenueOfMonth/`, {
-                    params: { currentMonth: month },
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-            } else {
-                res = await axios.get(`${API_BASE_URL}/admin/statistic/revenueOfYear/`, {
-                    params: { currentYear: year },
-                    headers: { Authorization: `Bearer ${token}` },
-                });
-            }
+    return {
+        mode,
+        setMode,
 
-            setData([
-                {
-                    label:
-                        mode === 'DAY'
-                            ? `${dateFrom} → ${dateTo}`
-                            : mode === 'MONTH'
-                              ? `Tháng ${month}`
-                              : `Năm ${year}`,
-                    revenue: res.data.data,
-                },
-            ]);
-        } catch (err) {
-            console.error('Fetch error:', err);
-        }
-        setLoading(false);
+        data,
+        loading,
+
+        dateFrom,
+        setDateFrom,
+
+        dateTo,
+        setDateTo,
+
+        month,
+        setMonth,
+
+        year,
+        setYear,
     };
-    return { mode, setMode, data, loading, dateFrom, setDateFrom, dateTo, setDateTo, month, setMonth, year, setYear };
 }

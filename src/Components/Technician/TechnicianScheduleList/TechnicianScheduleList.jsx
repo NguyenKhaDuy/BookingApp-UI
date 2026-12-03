@@ -1,10 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 import { Calendar, Clock, Edit3, Trash, Wifi, WifiOff, Plus, Moon, X, ChevronLeft, ChevronRight } from 'lucide-react';
-import getCookie from '../../../utils/getToken';
 import { useToast } from '../../../Context/ToastContext';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
-import { API_BASE_URL } from '../../../utils/api';
 import { formatTime, formatDateForInput } from '../../../utils/formatDate';
 export default function TechnicianScheduleList() {
     const { showToast } = useToast();
@@ -13,11 +11,14 @@ export default function TechnicianScheduleList() {
     const getTechnicianId = () => {
         const localUser = localStorage.getItem('user');
         if (!localUser) return null;
-        return JSON.parse(localUser).id_user;
+        try {
+            return JSON.parse(localUser)?.id_user ?? null;
+        } catch {
+            return null;
+        }
     };
 
     const technicianId = getTechnicianId();
-    const token = getCookie('token');
 
     const [schedules, setSchedules] = useState([]);
     const [page, setPage] = useState(1);
@@ -29,16 +30,18 @@ export default function TechnicianScheduleList() {
     const emptyForm = { date: '', start: '', end: '', status: 'OFFLINE' };
     const [form, setForm] = useState(emptyForm);
 
-    const fetchSchedules = async (pageNo) => {
+    const fetchSchedules = async (pageNo, signal) => {
+        if (!technicianId) return;
         try {
-            const res = await axios.get(
-                `${API_BASE_URL}/technician/schedule/id-technician=${technicianId}?pageNo=${pageNo}`,
-                { headers: { Authorization: `Bearer ${token}` } },
+            const res = await apiClient.get(
+                `/technician/schedule/id-technician=${encodeURIComponent(technicianId)}`,
+                { params: { pageNo }, signal },
             );
 
-            const { data, current_page, total_page } = res.data;
+            const { data, current_page, total_page } = res.data ?? {};
+            if (signal?.aborted) return;
 
-            const mapped = data.map((item) => {
+            const mapped = (Array.isArray(data) ? data : []).map((item) => {
                 const start = formatTime(item.time_start);
                 const end = formatTime(item.time_end);
 
@@ -61,16 +64,20 @@ export default function TechnicianScheduleList() {
             });
 
             setSchedules(mapped);
-            setPage(current_page);
-            setTotalPage(total_page);
+            setPage(Number(current_page) || pageNo);
+            setTotalPage(Math.max(1, Number(total_page) || 1));
         } catch (err) {
+            if (signal?.aborted || err.code === 'ERR_CANCELED') return;
             console.error('Lỗi fetch schedule:', err);
+            showToast(err.response?.data?.message || 'Không thể tải lịch làm việc', 'error');
         }
     };
 
     useEffect(() => {
-        fetchSchedules(page);
-    }, [page]);
+        const controller = new AbortController();
+        fetchSchedules(page, controller.signal);
+        return () => controller.abort();
+    }, [page, technicianId]);
 
     const openAddModal = () => {
         setEditData(null);
@@ -92,6 +99,11 @@ export default function TechnicianScheduleList() {
    };
 
     const handleSave = async () => {
+        if (loading) return;
+        if (!technicianId || !form.date || !form.start || !form.end) {
+            showToast('Vui lòng nhập đầy đủ thông tin lịch làm việc', 'error');
+            return;
+        }
         const payload = {
             id_schedule: editData ? editData.id : null,
             date: form.date,
@@ -103,45 +115,38 @@ export default function TechnicianScheduleList() {
         try {
             setLoading(true);
             if (editData) {
-                await axios.put(`${API_BASE_URL}/technician/schedule/`, payload, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'application/json',
-                    },
-                });
+                await apiClient.put('/technician/schedule/', payload);
                 showToast('Cập nhật lịch thành công!', 'success');
             } else {
-                await axios.post(`${API_BASE_URL}/technician/schedule/`, payload, {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        'Content-Type': 'application/json',
-                    },
-                });
+                await apiClient.post('/technician/schedule/', payload);
                 showToast('Thêm lịch mới thành công!', 'success');
             }
 
             setModalOpen(false);
             setEditData(null);
-            fetchSchedules(page);
+            await fetchSchedules(page);
         } catch (err) {
             console.error('Lỗi khi lưu:', err);
-            showToast('Lưu thất bại!', 'error');
+            showToast(err.response?.data?.message || 'Lưu thất bại!', 'error');
         } finally {
             setLoading(false);
         }
     };
 
     const handleDelete = async (id) => {
+        if (loading || id == null) return;
         try {
-            await axios.delete(`${API_BASE_URL}/technician/schedule/id-schedule=${id}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            setLoading(true);
+            await apiClient.delete(`/technician/schedule/id-schedule=${encodeURIComponent(id)}`);
+            setConfirmDelete(null);
 
             showToast('Xóa lịch thành công!', 'success');
-            fetchSchedules(page);
+            await fetchSchedules(page);
         } catch (err) {
             console.error('Lỗi khi xóa:', err);
-            showToast('Xóa thất bại!', 'error');
+            showToast(err.response?.data?.message || 'Xóa thất bại!', 'error');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -318,6 +323,7 @@ export default function TechnicianScheduleList() {
                             </div>
 
                             <button
+                                disabled={loading}
                                 onClick={handleSave}
                                 className="w-full bg-orange-500 text-white py-2 rounded-lg hover:bg-orange-600"
                             >
@@ -346,9 +352,9 @@ export default function TechnicianScheduleList() {
                             </button>
 
                             <button
+                                disabled={loading}
                                 onClick={() => {
                                     handleDelete(confirmDelete);
-                                    setConfirmDelete(null);
                                 }}
                                 className="px-4 py-2 rounded-lg bg-red-600 text-white hover:bg-red-700"
                             >

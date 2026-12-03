@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useToast } from '../../../../Context/ToastContext.jsx';
 import getCookie from '../../../../utils/getToken';
-import { API_BASE_URL } from '../../../../utils/api';
 import { STATUS, getStatus, request } from './customerUtils.js';
+import apiClient from '../../../../utils/apiClient.js';
 
 export default function useAdminCustomer() {
     const token = getCookie('token');
@@ -37,10 +37,9 @@ export default function useAdminCustomer() {
             return;
         setSavingStatus(true);
         try {
-            const res = await fetch(`${API_BASE_URL}/admin/status/account`, {
-                method: 'PUT',
-                headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({ idUser: statusTarget.id_user, statusAccount: newStatus }),
+            const res = await apiClient.put('/admin/status/account', {
+                idUser: statusTarget.id_user,
+                statusAccount: newStatus,
             });
             const json = await res.json().catch(() => null);
             if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
@@ -62,57 +61,78 @@ export default function useAdminCustomer() {
         const controller = new AbortController();
         setLoading(true);
         setError('');
-        request(`/admin/customers/?pageNo=${currentPage}`, token, controller.signal)
+        request(`/admin/customers/?pageNo=${currentPage}`, controller.signal)
             .then((json) => {
                 if (controller.signal.aborted) return;
+
                 const pages = Math.max(0, Number(json.total_page) || 0);
+
                 setTotalPages(pages);
+
                 if (currentPage > Math.max(1, pages)) {
                     setCurrentPage(Math.max(1, pages));
                     return;
                 }
+
                 setCustomers(Array.isArray(json.data) ? json.data : []);
             })
             .catch((e) => {
-                if (!controller.signal.aborted) setError(e.message);
+                if (!controller.signal.aborted) {
+                    setError(e.message);
+                }
             })
             .finally(() => {
-                if (!controller.signal.aborted) setLoading(false);
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
             });
         return () => controller.abort();
     }, [currentPage, token, refresh]);
 
     useEffect(() => {
         const controller = new AbortController();
-        request('/admin/status/account', token, controller.signal)
+
+        request('/admin/status/account', controller.signal)
             .then((data) => {
                 if (!controller.signal.aborted && Array.isArray(data)) {
                     const valid = data.filter((s) => Object.prototype.hasOwnProperty.call(STATUS, s));
+
                     if (valid.length) setStatuses(valid);
                 }
             })
             .catch(() => {}); // Enum local fallback
+
         return () => controller.abort();
-    }, [token, refresh]);
+    }, [refresh]);
 
     useEffect(() => {
         if (!selected) return;
+
         const controller = new AbortController();
+
         setDetail(selected);
         setDetailError('');
         setLoadingDetail(true);
-        request(`/admin/customer/id=${encodeURIComponent(selected.id_user)}`, token, controller.signal)
+
+        request(`/admin/customer/id=${encodeURIComponent(selected.id_user)}`, controller.signal)
             .then((json) => {
-                if (!controller.signal.aborted) setDetail({ ...selected, ...json.data });
+                if (!controller.signal.aborted) {
+                    setDetail({ ...selected, ...json.data });
+                }
             })
             .catch((e) => {
-                if (!controller.signal.aborted) setDetailError(e.message);
+                if (!controller.signal.aborted) {
+                    setDetailError(e.message);
+                }
             })
             .finally(() => {
-                if (!controller.signal.aborted) setLoadingDetail(false);
+                if (!controller.signal.aborted) {
+                    setLoadingDetail(false);
+                }
             });
+
         return () => controller.abort();
-    }, [selected, token]);
+    }, [selected]);
 
     const filtered = customers.filter((c) => {
         const q = query.trim().toLowerCase();

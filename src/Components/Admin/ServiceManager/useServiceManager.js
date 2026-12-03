@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
-import getCookie from '../../../utils/getToken';
+import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-import { API_BASE_URL } from '../../../utils/api.js';
+
 export default function useServiceManager() {
+    const { showToast } = useToast();
+
     const [services, setServices] = useState([]);
     const [loading, setLoading] = useState(false);
-    const { showToast } = useToast();
 
     const [modalOpen, setModalOpen] = useState(false);
     const [editData, setEditData] = useState(null);
@@ -18,35 +18,75 @@ export default function useServiceManager() {
     const [page, setPage] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
 
-    const token = getCookie('token');
-
     const [icon, setIcon] = useState(null);
     const [preview, setPreview] = useState('');
 
-    // LOAD DATA
-    const loadData = async (p = 0) => {
+    // ==========================================
+    // LẤY DANH SÁCH DỊCH VỤ
+    // ==========================================
+
+    const loadData = async (pageIndex = 0, signal) => {
         try {
             setLoading(true);
-            const res = await axios.get(`${API_BASE_URL}/service/?pageNo=${p + 1}`, {
-                headers: { Authorization: `Bearer ${token}` },
+
+            const res = await apiClient.get('/service/', {
+                params: {
+                    pageNo: pageIndex + 1,
+                },
+                signal,
             });
 
-            setServices(res.data.data || []);
-            setTotalPages(res.data.total_page || 0);
-            setPage(p);
-        } catch (err) {
-            console.error(err);
-            showToast('Không thể tải dữ liệu dịch vụ!', 'error');
+            if (signal?.aborted) return;
+
+            const json = res.data;
+
+            setServices(
+                Array.isArray(json?.data) ? json.data : []
+            );
+
+            setTotalPages(
+                Number(json?.total_page) || 0
+            );
+
+            setPage(pageIndex);
+        } catch (error) {
+            if (
+                signal?.aborted ||
+                error.code === 'ERR_CANCELED'
+            ) {
+                return;
+            }
+
+            console.error('LOAD SERVICE ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không thể tải dữ liệu dịch vụ!',
+                'error'
+            );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
 
+    // ==========================================
+    // KHỞI TẠO DỮ LIỆU
+    // ==========================================
+
     useEffect(() => {
-        loadData();
+        const controller = new AbortController();
+
+        loadData(0, controller.signal);
+
+        return () => controller.abort();
     }, []);
 
-    // OPEN ADD
+    // ==========================================
+    // MỞ MODAL THÊM DỊCH VỤ
+    // ==========================================
+
     const openAdd = () => {
         setEditData(null);
         setServiceName('');
@@ -55,120 +95,201 @@ export default function useServiceManager() {
         setModalOpen(true);
     };
 
-    // OPEN EDIT
+    // ==========================================
+    // MỞ MODAL CẬP NHẬT DỊCH VỤ
+    // ==========================================
+
     const openEdit = (item) => {
         setEditData(item);
-        setServiceName(item.nameService);
+        setServiceName(item.nameService || '');
         setIcon(null);
 
-        if (item.icon) {
-            setPreview(`data:image/png;base64,${item.icon}`);
-        } else {
-            setPreview('');
-        }
+        setPreview(
+            item.icon
+                ? `data:image/png;base64,${item.icon}`
+                : ''
+        );
 
         setModalOpen(true);
     };
 
-    const handleSelectImage = (e) => {
-        const file = e.target.files[0];
+    // ==========================================
+    // CHỌN HÌNH ẢNH DỊCH VỤ
+    // ==========================================
+
+    const handleSelectImage = (event) => {
+        const file = event.target.files?.[0];
 
         if (!file) return;
 
         setIcon(file);
-
         setPreview(URL.createObjectURL(file));
     };
 
-    // SAVE
+    // Giải phóng URL hình ảnh khi thay đổi hoặc unmount
+    useEffect(() => {
+        return () => {
+            if (preview?.startsWith('blob:')) {
+                URL.revokeObjectURL(preview);
+            }
+        };
+    }, [preview]);
+
+    // ==========================================
+    // THÊM / CẬP NHẬT DỊCH VỤ
+    // ==========================================
+
     const saveModal = async () => {
+        if (loading) return;
+
         if (!serviceName.trim()) {
-            showToast('Tên dịch vụ không được để trống!', 'error');
+            showToast(
+                'Tên dịch vụ không được để trống!',
+                'error'
+            );
             return;
+        }
+
+        const formData = new FormData();
+
+        if (editData) {
+            formData.append(
+                'id_service',
+                editData.id_service
+            );
+        }
+
+        formData.append(
+            'name_service',
+            serviceName.trim()
+        );
+
+        // Chỉ gửi ảnh khi người dùng chọn ảnh mới
+        if (icon) {
+            formData.append('icon', icon);
         }
 
         try {
             setLoading(true);
 
-            const formData = new FormData();
-
             if (editData) {
-                formData.append('id_service', editData.id_service);
+                await apiClient.put(
+                    '/admin/service/',
+                    formData
+                );
+            } else {
+                await apiClient.post(
+                    '/admin/service/',
+                    formData
+                );
             }
 
-            formData.append('name_service', serviceName);
-
-            // chỉ gửi khi người dùng chọn ảnh mới
-            if (icon) {
-                formData.append('icon', icon);
-            }
-
-            await axios({
-                method: editData ? 'put' : 'post',
-                url: `${API_BASE_URL}/admin/service/`,
-                data: formData,
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'multipart/form-data',
-                },
-            });
-
-            showToast(editData ? 'Cập nhật thành công!' : 'Thêm mới thành công!', 'success');
+            showToast(
+                editData
+                    ? 'Cập nhật thành công!'
+                    : 'Thêm mới thành công!',
+                'success'
+            );
 
             setModalOpen(false);
+
             await loadData(page);
-        } catch (err) {
-            console.log(err);
-            showToast('Lưu thất bại!', 'error');
+        } catch (error) {
+            console.error('SAVE SERVICE ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Lưu thất bại!',
+                'error'
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    // DELETE CONFIRM
+    // ==========================================
+    // MỞ MODAL XÁC NHẬN XÓA
+    // ==========================================
+
     const openDeleteConfirm = (id) => {
         setDeleteId(id);
         setConfirmOpen(true);
     };
 
-    // DELETE
+    // ==========================================
+    // XÓA DỊCH VỤ
+    // ==========================================
+
     const deleteService = async () => {
-        if (!deleteId) return;
+        if (loading || deleteId == null) return;
 
         try {
             setLoading(true);
-            await axios.delete(`${API_BASE_URL}/admin/service/id=${deleteId}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
 
-            showToast('Xoá dịch vụ thành công!', 'success');
+            await apiClient.delete(
+                `/admin/service/id=${encodeURIComponent(deleteId)}`
+            );
+
+            showToast(
+                'Xóa dịch vụ thành công!',
+                'success'
+            );
+
             setConfirmOpen(false);
-            await loadData(page);
-        } catch (err) {
-            console.error(err);
-            showToast('Xoá thất bại!', 'error');
+            setDeleteId(null);
+
+            // Quay về trang trước nếu xóa phần tử cuối cùng
+            const nextPage =
+                services.length === 1 && page > 0
+                    ? page - 1
+                    : page;
+
+            await loadData(nextPage);
+        } catch (error) {
+            console.error('DELETE SERVICE ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Xóa thất bại!',
+                'error'
+            );
         } finally {
             setLoading(false);
         }
     };
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         services,
         loading,
+
         modalOpen,
         setModalOpen,
+
         editData,
+
         serviceName,
         setServiceName,
+
         confirmOpen,
         setConfirmOpen,
+
         page,
         totalPages,
+
         preview,
+
         loadData,
+
         openAdd,
         openEdit,
+
         handleSelectImage,
         saveModal,
+
         openDeleteConfirm,
         deleteService,
     };

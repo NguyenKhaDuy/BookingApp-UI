@@ -1,118 +1,252 @@
 import { useEffect, useState } from 'react';
-import axios from 'axios';
-import getCookie from '../../../utils/getToken.js';
+import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext.jsx';
-import { API_BASE_URL } from '../../../utils/api.js';
+
 export default function useOtpManager() {
-    const [list, setList] = useState([]);
-    const [loading, setLoading] = useState(false);
-    const [page, setPage] = useState(0);
-    const [totalPages, setTotalPages] = useState(0);
-    const token = getCookie('token');
     const { showToast } = useToast();
 
+    const [list, setList] = useState([]);
+    const [loading, setLoading] = useState(false);
+
+    const [page, setPage] = useState(0);
+    const [totalPages, setTotalPages] = useState(0);
+
     const [selectedKeys, setSelectedKeys] = useState([]);
-    const selectedRows = list.filter((item) => selectedKeys.includes(item.rowKey));
-    const selectedIds = selectedRows.map((item) => item.otpId);
-    const canDelete = selectedIds.length > 0 && selectedRows.every((item) => item.canDelete);
     const [confirmDelete, setConfirmDelete] = useState(false);
 
-    useEffect(() => {
-        fetchRealOtp(page);
-    }, [page]);
+    // ==========================================
+    // DANH SÁCH OTP ĐƯỢC CHỌN
+    // ==========================================
 
-    const fetchRealOtp = async (pageIndex = 0) => {
-        setLoading(true);
+    const selectedRows = list.filter((item) =>
+        selectedKeys.includes(item.rowKey)
+    );
+
+    const selectedIds = selectedRows.map(
+        (item) => item.otpId
+    );
+
+    const canDelete =
+        selectedIds.length > 0 &&
+        selectedRows.every((item) => item.canDelete);
+
+    // ==========================================
+    // KIỂM TRA ID OTP HỢP LỆ
+    // ==========================================
+
+    const validId = (id) =>
+        (typeof id === 'string' && id.trim() !== '') ||
+        (typeof id === 'number' && Number.isSafeInteger(id));
+
+    // ==========================================
+    // LẤY DANH SÁCH OTP
+    // ==========================================
+
+    const fetchRealOtp = async (pageIndex = 0, signal) => {
         try {
-            const res = await axios.get(`${API_BASE_URL}/admin/otp-verification/`, {
-                params: { pageNo: pageIndex + 1 },
-                headers: { Authorization: token ? `Bearer ${token}` : '' },
-                withCredentials: true,
-            });
+            setLoading(true);
+
+            const res = await apiClient.get(
+                '/admin/otp-verification/',
+                {
+                    params: {
+                        pageNo: pageIndex + 1,
+                    },
+                    signal,
+                }
+            );
+
+            if (signal?.aborted) return;
 
             const json = res.data;
 
-            console.log(json);
-
-            const rows = (Array.isArray(json.data) ? json.data : []).map((item, index) => ({
+            const rows = (
+                Array.isArray(json?.data) ? json.data : []
+            ).map((item, index) => ({
                 ...item,
                 rowKey: `${pageIndex}:${index}`,
                 otpId: item.id_otp,
             }));
+
+            // Kiểm tra ID bị trùng lặp
             const counts = new Map();
-            const validId = (id) =>
-                (typeof id === 'string' && id.trim() !== '') || (typeof id === 'number' && Number.isSafeInteger(id));
+
             rows.forEach(({ otpId }) => {
-                if (validId(otpId)) counts.set(String(otpId), (counts.get(String(otpId)) || 0) + 1);
+                if (validId(otpId)) {
+                    const key = String(otpId);
+
+                    counts.set(
+                        key,
+                        (counts.get(key) || 0) + 1
+                    );
+                }
             });
+
             setList(
                 rows.map((item) => ({
                     ...item,
-                    canDelete: validId(item.otpId) && counts.get(String(item.otpId)) === 1,
-                })),
+                    canDelete:
+                        validId(item.otpId) &&
+                        counts.get(String(item.otpId)) === 1,
+                }))
             );
-            setTotalPages(json.total_page || 0);
+
+            setTotalPages(
+                Number(json?.total_page) || 0
+            );
+
             setSelectedKeys([]);
-        } catch (err) {
-            console.error('FETCH OTP ERROR:', err);
-            showToast('Lỗi tải dữ liệu', 'error');
+        } catch (error) {
+            if (
+                signal?.aborted ||
+                error.code === 'ERR_CANCELED'
+            ) {
+                return;
+            }
+
+            console.error('FETCH OTP ERROR:', error);
+
+            setList([]);
+            setSelectedKeys([]);
+            setTotalPages(0);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Lỗi tải dữ liệu OTP',
+                'error'
+            );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
 
+    // ==========================================
+    // TẢI DỮ LIỆU KHI CHUYỂN TRANG
+    // ==========================================
+
+    useEffect(() => {
+        const controller = new AbortController();
+
+        setSelectedKeys([]);
+
+        fetchRealOtp(page, controller.signal);
+
+        return () => controller.abort();
+    }, [page]);
+
+    // ==========================================
+    // CHỌN TỪNG OTP
+    // ==========================================
+
     const toggleSelectOne = (key) => {
-        setSelectedKeys((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
+        if (loading) return;
+
+        setSelectedKeys((previous) =>
+            previous.includes(key)
+                ? previous.filter((item) => item !== key)
+                : [...previous, key]
+        );
     };
+
+    // ==========================================
+    // CHỌN TẤT CẢ OTP
+    // ==========================================
 
     const toggleSelectAll = () => {
+        if (loading || !list.length) return;
+
         const keys = list.map((item) => item.rowKey);
-        setSelectedKeys((prev) => (keys.every((key) => prev.includes(key)) ? [] : keys));
+
+        setSelectedKeys((previous) =>
+            keys.every((key) => previous.includes(key))
+                ? []
+                : keys
+        );
     };
 
-    const clearSelection = () => setSelectedKeys([]);
+    // ==========================================
+    // BỎ CHỌN TẤT CẢ
+    // ==========================================
+
+    const clearSelection = () => {
+        setSelectedKeys([]);
+    };
+
+    // ==========================================
+    // XÓA OTP ĐƯỢC CHỌN
+    // ==========================================
 
     const confirmDeleteAction = async () => {
         if (loading || !canDelete) return;
+
         try {
             setLoading(true);
 
-            await axios.delete(`${API_BASE_URL}/admin/otp-verification/`, {
-                data: { id: selectedIds },
-                headers: {
-                    Authorization: token ? `Bearer ${token}` : '',
-                    'Content-Type': 'application/json',
-                },
-                withCredentials: true,
-            });
+            await apiClient.delete(
+                '/admin/otp-verification/',
+                {
+                    data: {
+                        id: selectedIds,
+                    },
+                }
+            );
 
             setConfirmDelete(false);
-
-            // reload lại page hiện tại
-            await fetchRealOtp(page);
+            setSelectedKeys([]);
 
             showToast('Xóa thành công', 'success');
-        } catch (err) {
-            console.error('DELETE OTP ERROR:', err);
-            showToast('Xóa không thành công', 'error');
+
+            // Quay về trang trước nếu xóa hết OTP
+            // trên trang hiện tại
+            const nextPage =
+                selectedIds.length === list.length && page > 0
+                    ? page - 1
+                    : page;
+
+            if (nextPage !== page) {
+                setPage(nextPage);
+            } else {
+                await fetchRealOtp(page);
+            }
+        } catch (error) {
+            console.error('DELETE OTP ERROR:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Xóa không thành công',
+                'error'
+            );
         } finally {
             setLoading(false);
         }
     };
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         list,
         loading,
+
         page,
         setPage,
         totalPages,
+
         selectedIds,
         selectedKeys,
         canDelete,
+
         clearSelection,
+
         confirmDelete,
         setConfirmDelete,
+
         toggleSelectOne,
         toggleSelectAll,
+
         confirmDeleteAction,
     };
 }

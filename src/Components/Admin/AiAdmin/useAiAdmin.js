@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import { API_BASE, cookie, empty, getCurrentUserId } from './aiUtils.js';
+import { empty, getCurrentUserId } from './aiUtils.js';
+import apiClient from '../../../utils/apiClient';
+
+const AI_PATH = '/admin/ai';
+
 export default function useAiAdmin() {
     const [tab, setTab] = useState('intents');
     const [intents, setIntents] = useState([]);
@@ -14,69 +18,99 @@ export default function useAiAdmin() {
     const [testText, setTestText] = useState('');
     const [testResult, setTestResult] = useState(null);
 
-    const api = useCallback(async (path, method = 'GET', body) => {
-        const token = cookie('token');
-        const res = await fetch(`${API_BASE}${path}`, {
-            method,
-            headers: {
-                ...(token ? { Authorization: `Bearer ${decodeURIComponent(token)}` } : {}),
-                ...(body ? { 'Content-Type': 'application/json' } : {}),
-            },
-            ...(body ? { body: JSON.stringify(body) } : {}),
-            credentials: 'include',
-        });
-        if (!res.ok) {
-            const raw = await res.text();
-            let detail = raw;
-            try {
-                const json = JSON.parse(raw);
-                detail = json.message || json.detail || raw;
-            } catch {}
-            throw new Error(`${res.status}: ${detail}`);
-        }
-        if (res.status === 204) return null;
-        return res.json();
-    }, []);
+    // ==========================================
+    // XỬ LÝ THÔNG BÁO LỖI
+    // ==========================================
+
+    const getErrorMessage = (error) => {
+        const data = error.response?.data;
+
+        const detail =
+            data?.message ||
+            data?.detail ||
+            (typeof data === 'string' ? data : '') ||
+            error.message ||
+            'Không thể kết nối máy chủ';
+
+        const status = error.response?.status;
+
+        return status ? `${status}: ${detail}` : detail;
+    };
+
+    // ==========================================
+    // TẢI DỮ LIỆU AI
+    // ==========================================
 
     const reload = useCallback(async () => {
         try {
             const [i, e, k, s] = await Promise.all([
-                api('/intents'),
-                api('/examples'),
-                api('/knowledge'),
-                api('/stats'),
+                apiClient.get(`${AI_PATH}/intents`),
+                apiClient.get(`${AI_PATH}/examples`),
+                apiClient.get(`${AI_PATH}/knowledge`),
+                apiClient.get(`${AI_PATH}/stats`),
             ]);
-            setIntents(i);
-            setExamples(e);
-            setKnowledge(k);
-            setStats(s);
+
+            setIntents(i.data);
+            setExamples(e.data);
+            setKnowledge(k.data);
+            setStats(s.data);
+
             setNotice('');
         } catch (err) {
-            setNotice(err.message);
+            setNotice(getErrorMessage(err));
         }
-    }, [api]);
+    }, []);
+
     useEffect(() => {
         reload();
     }, [reload]);
 
+    // ==========================================
+    // MỞ FORM THÊM / CẬP NHẬT
+    // ==========================================
+
     const openForm = (item = null) => {
         setEditing(item);
-        setForm(item ? { ...item } : { ...empty[tab], intentId: intents[0]?.id || '' });
+
+        setForm(
+            item
+                ? { ...item }
+                : {
+                      ...empty[tab],
+                      intentId: intents[0]?.id || '',
+                  }
+        );
     };
+
+    // ==========================================
+    // THÊM / CẬP NHẬT DỮ LIỆU
+    // ==========================================
+
     const save = async () => {
         if (!form || busy) return;
+
         const idUser = getCurrentUserId();
+
         if (!idUser) {
-            setNotice('Không tìm thấy ID người dùng đang đăng nhập. Vui lòng đăng nhập lại.');
+            setNotice(
+                'Không tìm thấy ID người dùng đang đăng nhập. Vui lòng đăng nhập lại.'
+            );
             return;
         }
-        if (['examples', 'knowledge'].includes(tab) && !String(form.intentId ?? '').trim()) {
+
+        if (
+            ['examples', 'knowledge'].includes(tab) &&
+            !String(form.intentId ?? '').trim()
+        ) {
             setNotice('Vui lòng chọn Intent.');
             return;
         }
+
         setBusy(true);
+
         try {
             let payload;
+
             if (tab === 'intents') {
                 payload = {
                     code: form.code,
@@ -99,88 +133,187 @@ export default function useAiAdmin() {
                     enabled: !!form.enabled,
                 };
             }
-            await api(`/${tab}${editing ? `/${editing.id}` : ''}`, editing ? 'PUT' : 'POST', { ...payload, idUser });
+
+            const requestBody = {
+                ...payload,
+                idUser,
+            };
+
+            if (editing) {
+                await apiClient.put(
+                    `${AI_PATH}/${tab}/${editing.id}`,
+                    requestBody
+                );
+            } else {
+                await apiClient.post(
+                    `${AI_PATH}/${tab}`,
+                    requestBody
+                );
+            }
+
             setForm(null);
             setEditing(null);
+
             await reload();
         } catch (err) {
-            setNotice(err.message);
-        } finally {
-            setBusy(false);
-        }
-    };
-    const changeStatus = async (section, item) => {
-        setBusy(true);
-        try {
-            await api(`/${section}/${item.id}/status?enabled=${!item.enabled}`, 'PATCH');
-            await reload();
-        } catch (err) {
-            setNotice(err.message);
-        } finally {
-            setBusy(false);
-        }
-    };
-    const approve = async (item) => {
-        if (busy || item.verified || !item.id) return;
-        const idUser = getCurrentUserId();
-        if (!idUser) {
-            setNotice('Không tìm thấy ID người dùng. Vui lòng đăng nhập lại.');
-            return;
-        }
-        setBusy(true);
-        try {
-            await api(
-                `/examples/${encodeURIComponent(item.id)}/approve/staffid=${encodeURIComponent(idUser)}`,
-                'PATCH',
-            );
-            await reload();
-        } catch (err) {
-            setNotice(err.message);
+            setNotice(getErrorMessage(err));
         } finally {
             setBusy(false);
         }
     };
 
-    const remove = async (section, item) => {
-        if (!window.confirm(`Xóa ${section} #${item.id}?`)) return;
+    // ==========================================
+    // THAY ĐỔI TRẠNG THÁI
+    // ==========================================
+
+    const changeStatus = async (section, item) => {
         setBusy(true);
+
         try {
-            await api(`/${section}/${item.id}`, 'DELETE');
+            await apiClient.patch(
+                `${AI_PATH}/${section}/${item.id}/status`,
+                null,
+                {
+                    params: {
+                        enabled: !item.enabled,
+                    },
+                }
+            );
+
             await reload();
         } catch (err) {
-            setNotice(err.message);
+            setNotice(getErrorMessage(err));
         } finally {
             setBusy(false);
         }
     };
+
+    // ==========================================
+    // DUYỆT CÂU HỎI MẪU
+    // ==========================================
+
+    const approve = async (item) => {
+        if (busy || item.verified || !item.id) return;
+
+        const idUser = getCurrentUserId();
+
+        if (!idUser) {
+            setNotice(
+                'Không tìm thấy ID người dùng. Vui lòng đăng nhập lại.'
+            );
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+            await apiClient.patch(
+                `${AI_PATH}/examples/${encodeURIComponent(
+                    item.id
+                )}/approve/staffid=${encodeURIComponent(idUser)}`,
+                null
+            );
+
+            await reload();
+        } catch (err) {
+            setNotice(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    // ==========================================
+    // XÓA DỮ LIỆU
+    // ==========================================
+
+    const remove = async (section, item) => {
+        if (!window.confirm(`Xóa ${section} #${item.id}?`)) {
+            return;
+        }
+
+        setBusy(true);
+
+        try {
+            await apiClient.delete(
+                `${AI_PATH}/${section}/${item.id}`
+            );
+
+            await reload();
+        } catch (err) {
+            setNotice(getErrorMessage(err));
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    // ==========================================
+    // KIỂM THỬ AI
+    // ==========================================
+
     const runTest = async () => {
         setBusy(true);
+
         try {
-            setTestResult(await api('/test', 'POST', { message: testText, context: '{}' }));
+            const response = await apiClient.post(
+                `${AI_PATH}/test`,
+                {
+                    message: testText,
+                    context: '{}',
+                }
+            );
+
+            setTestResult(response.data);
         } catch (err) {
-            setNotice(err.message);
+            setNotice(getErrorMessage(err));
         } finally {
             setBusy(false);
         }
     };
-    const current = tab === 'intents' ? intents : tab === 'examples' ? examples : knowledge;
-    const filtered = current.filter((x) => JSON.stringify(x).toLowerCase().includes(filter.toLowerCase()));
+
+    // ==========================================
+    // TÌM KIẾM VÀ LỌC DỮ LIỆU
+    // ==========================================
+
+    const current =
+        tab === 'intents'
+            ? intents
+            : tab === 'examples'
+              ? examples
+              : knowledge;
+
+    const filtered = current.filter((x) =>
+        JSON.stringify(x)
+            .toLowerCase()
+            .includes(filter.toLowerCase())
+    );
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         tab,
         setTab,
+
         intents,
         stats,
+
         filter,
         setFilter,
+
         form,
         setForm,
         editing,
+
         busy,
+
         notice,
         setNotice,
+
         testText,
         setTestText,
         testResult,
+
         reload,
         openForm,
         save,
@@ -188,6 +321,7 @@ export default function useAiAdmin() {
         approve,
         remove,
         runTest,
+
         filtered,
     };
 }

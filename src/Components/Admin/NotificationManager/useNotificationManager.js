@@ -1,23 +1,44 @@
 import { useEffect, useState, useContext } from 'react';
 import { UserContext } from '../../../Context/UserContext';
-import getCookie from '../../../utils/getToken';
 import { useToast } from '../../../Context/ToastContext';
-import { API_BASE_URL } from '../../../utils/api.js';
+import apiClient from '../../../utils/apiClient';
+
+const EMPTY_FORM = {
+    id_notifi: '',
+    title: '',
+    message: '',
+    id_type: '',
+    sendTo: 'ALL',
+    userId: '',
+};
+
 export default function useNotificationManager() {
     const { user } = useContext(UserContext);
+    const { showToast } = useToast();
+
     let storedUser = null;
+
     try {
-        storedUser = JSON.parse(localStorage.getItem('user') || 'null');
+        storedUser = JSON.parse(
+            localStorage.getItem('user') || 'null'
+        );
     } catch {}
-    const staffId = user?.id_user || user?.idUser || storedUser?.id_user || storedUser?.idUser || '';
+
+    const staffId =
+        user?.id_user ||
+        user?.idUser ||
+        storedUser?.id_user ||
+        storedUser?.idUser ||
+        '';
+
     const [detail, setDetail] = useState(null);
     const [data, setData] = useState([]);
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState(null);
+
     const [page, setPage] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
     const [loading, setLoading] = useState(false);
-    const { showToast } = useToast();
 
     const [deleteId, setDeleteId] = useState(null);
     const [loadingDelete, setLoadingDelete] = useState(false);
@@ -25,51 +46,109 @@ export default function useNotificationManager() {
     const [types, setTypes] = useState([]);
 
     const [form, setForm] = useState({
-        title: '',
-        message: '',
-        id_type: '',
-        sendTo: 'ALL',
-        userId: '',
+        ...EMPTY_FORM,
     });
 
-    const token = getCookie('token');
+    // ==========================================
+    // LẤY DANH SÁCH LOẠI THÔNG BÁO
+    // ==========================================
 
-    const loadTypes = async () => {
+    const loadTypes = async (signal) => {
         try {
-            const res = await fetch(`${API_BASE_URL}/admin/notification-type/select/`, {
-                headers: { Authorization: token ? `Bearer ${token}` : '' },
-            });
-            const json = await res.json();
-            setTypes(json.data || []);
-        } catch (err) {
-            console.error('Load type error:', err);
+            const res = await apiClient.get(
+                '/admin/notification-type/select/',
+                {
+                    signal,
+                }
+            );
+
+            if (signal?.aborted) return;
+
+            const json = res.data;
+
+            setTypes(
+                Array.isArray(json?.data) ? json.data : []
+            );
+        } catch (error) {
+            if (signal?.aborted || error.code === 'ERR_CANCELED') {
+                return;
+            }
+
+            console.error('Load type error:', error);
         }
     };
 
-    const loadData = async (pageIndex = 0) => {
+    // ==========================================
+    // LẤY DANH SÁCH THÔNG BÁO
+    // ==========================================
+
+    const loadData = async (pageIndex = 0, signal) => {
         try {
             setLoading(true);
-            const res = await fetch(`${API_BASE_URL}/admin/notifications/?pageNo=${pageIndex + 1}`, {
-                headers: { Authorization: token ? `Bearer ${token}` : '' },
-            });
 
-            const json = await res.json();
-            if (!res.ok) return console.error('Load error:', json);
+            const res = await apiClient.get(
+                '/admin/notifications/',
+                {
+                    params: {
+                        pageNo: pageIndex + 1,
+                    },
+                    signal,
+                }
+            );
 
-            setData(json.data || []);
-            setTotalPages(json.total_page || 1);
-            setPage((json.current_page || 1) - 1);
-        } catch (err) {
-            console.error('Fetch error:', err);
+            if (signal?.aborted) return;
+
+            const json = res.data;
+
+            setData(
+                Array.isArray(json?.data) ? json.data : []
+            );
+
+            setTotalPages(
+                Math.max(1, Number(json?.total_page) || 1)
+            );
+
+            setPage(
+                Math.max(
+                    0,
+                    (Number(json?.current_page) || pageIndex + 1) - 1
+                )
+            );
+        } catch (error) {
+            if (signal?.aborted || error.code === 'ERR_CANCELED') {
+                return;
+            }
+
+            console.error('Fetch notification error:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không thể tải danh sách thông báo!',
+                'error'
+            );
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
 
+    // ==========================================
+    // KHỞI TẠO DỮ LIỆU
+    // ==========================================
+
     useEffect(() => {
-        loadData(0);
-        loadTypes();
+        const controller = new AbortController();
+
+        loadData(0, controller.signal);
+        loadTypes(controller.signal);
+
+        return () => controller.abort();
     }, []);
+
+    // ==========================================
+    // CHỌN THÔNG BÁO ĐỂ GỬI
+    // ==========================================
 
     const selectNotification = (item) => {
         setForm({
@@ -77,24 +156,44 @@ export default function useNotificationManager() {
             title: item.title,
             message: item.message,
             type: item.type,
-            id_type: '',
+            id_type: item.id_type || '',
             sendTo: 'ALL',
             userId: '',
         });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth',
+        });
     };
+
+    // ==========================================
+    // MỞ MODAL THÊM THÔNG BÁO
+    // ==========================================
 
     const openAdd = () => {
         setEditing(null);
-        setForm({ title: '', message: '', id_type: '', sendTo: 'ALL', userId: '' });
+
+        setForm({
+            ...EMPTY_FORM,
+        });
+
         setModalOpen(true);
     };
 
+    // ==========================================
+    // MỞ MODAL CẬP NHẬT THÔNG BÁO
+    // ==========================================
+
     const openEdit = async (item) => {
-        if (types.length === 0) await loadTypes();
+        if (types.length === 0) {
+            await loadTypes();
+        }
+
         setEditing(item);
 
         setForm({
+            id_notifi: item.id_notify,
             title: item.title,
             message: item.message,
             id_type: item.id_type,
@@ -105,31 +204,49 @@ export default function useNotificationManager() {
         setModalOpen(true);
     };
 
+    // ==========================================
+    // MỞ MODAL XÁC NHẬN XÓA
+    // ==========================================
+
     const handleDelete = (id) => {
         setDeleteId(id);
     };
 
+    // ==========================================
+    // XÁC NHẬN XÓA THÔNG BÁO
+    // ==========================================
+
     const confirmDelete = async () => {
-        if (!deleteId) return;
-        setLoadingDelete(true);
+        if (!deleteId || loadingDelete || loading) return;
 
         try {
+            setLoadingDelete(true);
             setLoading(true);
-            const res = await fetch(`${API_BASE_URL}/admin/notifications/id=${deleteId}`, {
-                method: 'DELETE',
-                headers: { Authorization: token ? `Bearer ${token}` : '' },
-            });
 
-            const json = await res.json();
-            if (!res.ok) {
-                showToast(json.message || 'Xóa không thành công!', 'error');
-                return;
-            }
+            await apiClient.delete(
+                `/admin/notifications/id=${encodeURIComponent(deleteId)}`
+            );
 
-            loadData(page);
-            showToast('Xóa thành công!', 'success');
-        } catch (err) {
-            showToast('Xóa không thành công!', 'error');
+            showToast(
+                'Xóa thành công!',
+                'success'
+            );
+
+            // Quay về trang trước nếu xóa phần tử cuối cùng
+            const nextPage =
+                data.length === 1 && page > 0
+                    ? page - 1
+                    : page;
+
+            await loadData(nextPage);
+        } catch (error) {
+            console.error('Delete notification error:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Xóa không thành công!',
+                'error'
+            );
         } finally {
             setLoading(false);
             setLoadingDelete(false);
@@ -137,60 +254,92 @@ export default function useNotificationManager() {
         }
     };
 
-    const cancelDelete = () => setDeleteId(null);
+    const cancelDelete = () => {
+        if (loadingDelete) return;
+
+        setDeleteId(null);
+    };
+
+    // ==========================================
+    // THÊM / CẬP NHẬT THÔNG BÁO
+    // ==========================================
 
     const handleSave = async () => {
-        if (!staffId) {
-            showToast('Không tìm thấy ID người đăng nhập.', 'error');
-            return;
-        }
-        if (!form.title.trim() || !form.message.trim() || !form.id_type) {
-            showToast('Vui lòng nhập đầy đủ thông tin thông báo.', 'warning');
-            return;
-        }
-        const method = editing ? 'PUT' : 'POST';
-        const url = `${API_BASE_URL}/admin/notification/`;
+        if (loading) return;
 
-        const body = {
+        if (!staffId) {
+            showToast(
+                'Không tìm thấy ID người đăng nhập.',
+                'error'
+            );
+            return;
+        }
+
+        if (
+            !form.title.trim() ||
+            !form.message.trim() ||
+            !form.id_type
+        ) {
+            showToast(
+                'Vui lòng nhập đầy đủ thông tin thông báo.',
+                'warning'
+            );
+            return;
+        }
+
+        const payload = {
             id_notify: editing?.id_notify || null,
-            title: form.title,
-            message: form.message,
+            title: form.title.trim(),
+            message: form.message.trim(),
             id_type: String(form.id_type),
             idStaff: String(staffId),
         };
 
         try {
             setLoading(true);
-            const res = await fetch(url, {
-                method,
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: token ? `Bearer ${token}` : '',
-                },
-                body: JSON.stringify(body),
-            });
 
-            const json = await res.json();
-            if (!res.ok) {
-                showToast(json.message || 'Lưu không thành công!', 'error');
-                return;
+            if (editing) {
+                await apiClient.put(
+                    '/admin/notification/',
+                    payload
+                );
+            } else {
+                await apiClient.post(
+                    '/admin/notification/',
+                    payload
+                );
             }
 
-            loadData(page);
             setModalOpen(false);
             setEditing(null);
-            showToast('Lưu thành công!', 'success');
-        } catch (err) {
-            showToast('Lưu không thành công!', 'error');
+
+            showToast(
+                editing
+                    ? 'Cập nhật thông báo thành công!'
+                    : 'Thêm thông báo thành công!',
+                'success'
+            );
+
+            await loadData(page);
+        } catch (error) {
+            console.error('Save notification error:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Lưu không thành công!',
+                'error'
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    // GỬI THÔNG BÁO
+    // ==========================================
+    // GỬI THÔNG BÁO CHO TOÀN BỘ NGƯỜI DÙNG
+    // ==========================================
 
     const sendToAll = async () => {
-        const body = {
+        const payload = {
             id_notification: form.id_notifi,
             dateTime: null,
             emailUser: [],
@@ -198,97 +347,160 @@ export default function useNotificationManager() {
 
         try {
             setLoading(true);
-            const res = await fetch(`${API_BASE_URL}/admin/notification/send/all/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: token ? `Bearer ${token}` : '',
-                },
-                body: JSON.stringify(body),
-            });
 
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.message);
-            showToast('Đã gửi thông báo cho toàn bộ người dùng!', 'success');
-        } catch (err) {
-            console.error(err);
-            showToast('Gửi thông báo thất bại!', 'error');
+            await apiClient.post(
+                '/admin/notification/send/all/',
+                payload
+            );
+
+            showToast(
+                'Đã gửi thông báo cho toàn bộ người dùng!',
+                'success'
+            );
+
+            return true;
+        } catch (error) {
+            console.error('Send notification error:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Gửi thông báo thất bại!',
+                'error'
+            );
+
+            return false;
         } finally {
             setLoading(false);
         }
     };
 
+    // ==========================================
+    // GỬI THÔNG BÁO CHO NGƯỜI DÙNG CỤ THỂ
+    // ==========================================
+
     const sendToUser = async () => {
-        const body = {
+        const payload = {
             id_notification: form.id_notifi,
             dateTime: null,
-            emailUser: [form.userId],
+            emailUser: [form.userId.trim()],
         };
 
         try {
             setLoading(true);
-            const res = await fetch(`${API_BASE_URL}/admin/notification/send/user/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: token ? `Bearer ${token}` : '',
-                },
-                body: JSON.stringify(body),
-            });
 
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.message);
-            showToast(`Đã gửi thông báo cho ${form.userId}!`, 'success');
-        } catch (err) {
-            console.error(err);
-            showToast('Gửi thông báo thất bại!', 'error');
+            await apiClient.post(
+                '/admin/notification/send/user/',
+                payload
+            );
+
+            showToast(
+                `Đã gửi thông báo cho ${form.userId.trim()}!`,
+                'success'
+            );
+
+            return true;
+        } catch (error) {
+            console.error('Send notification error:', error);
+
+            showToast(
+                error.response?.data?.message ||
+                    'Gửi thông báo thất bại!',
+                'error'
+            );
+
+            return false;
         } finally {
             setLoading(false);
         }
     };
 
+    // ==========================================
+    // XỬ LÝ GỬI THÔNG BÁO
+    // ==========================================
+
     const sendNotification = async () => {
-        if (!form.title || !form.message) {
-            showToast('Vui lòng nhập tiêu đề và nội dung!', 'warning');
+        if (loading) return;
+
+        if (!form.title.trim() || !form.message.trim()) {
+            showToast(
+                'Vui lòng nhập tiêu đề và nội dung!',
+                'warning'
+            );
             return;
         }
 
-        if (form.sendTo === 'USER' && !form.userId) {
-            showToast('Vui lòng nhập Email/UserId người nhận!', 'warning');
+        if (!form.id_notifi) {
+            showToast(
+                'Vui lòng chọn thông báo cần gửi!',
+                'warning'
+            );
             return;
         }
+
+        if (
+            form.sendTo === 'USER' &&
+            !form.userId.trim()
+        ) {
+            showToast(
+                'Vui lòng nhập Email/UserId người nhận!',
+                'warning'
+            );
+            return;
+        }
+
+        let success;
 
         if (form.sendTo === 'ALL') {
-            await sendToAll();
+            success = await sendToAll();
         } else {
-            await sendToUser();
+            success = await sendToUser();
         }
 
-        // reset form sau khi gửi
-        setForm({ id_notifi: '', title: '', message: '', id_type: '', sendTo: 'ALL', userId: '' });
+        // Chỉ reset form khi gửi thành công
+        if (success) {
+            setForm({
+                ...EMPTY_FORM,
+            });
+        }
     };
+
+    // ==========================================
+    // RETURN
+    // ==========================================
+
     return {
         detail,
         setDetail,
+
         data,
+
         modalOpen,
         setModalOpen,
+
         editing,
+
         page,
         totalPages,
         loading,
+
         deleteId,
         loadingDelete,
+
         types,
+
         form,
         setForm,
+
         loadData,
         selectNotification,
+
         openAdd,
         openEdit,
+
         handleDelete,
         confirmDelete,
         cancelDelete,
+
         handleSave,
         sendNotification,
     };

@@ -1,13 +1,11 @@
 import { Camera } from 'lucide-react';
 import { useEffect, useState, useCallback } from 'react';
-import getCookie from '../../../utils/getToken';
 import { useToast } from '../../../Context/ToastContext';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
 import avatarDefault from '../../../assets/default-avatar.jpg';
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 import { useContext } from 'react';
 import { UserContext } from '../../../Context/UserContext';
-import { API_BASE_URL } from '../../../utils/api';
 import Cropper from 'react-easy-crop';
 
 export default function AccountPage() {
@@ -31,7 +29,6 @@ export default function AccountPage() {
     const [croppedAreaPixels, setCroppedAreaPixels] = useState(null);
     const [showCropModal, setShowCropModal] = useState(false);
 
-    const token = getCookie('token');
 
     const getTechnicianId = () => {
         const localUser = localStorage.getItem('user');
@@ -44,9 +41,7 @@ export default function AccountPage() {
     const fetchProfile = useCallback(async () => {
         try {
             setLoading(true);
-            const res = await axios.get(`${API_BASE_URL}/technician/profile/id=${id_user}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
+            const res = await apiClient.get(`/technician/profile/id=${encodeURIComponent(id_user)}`);
 
             if (!res.data?.data) throw new Error('Không có dữ liệu trả về');
             setProfile(res.data.data);
@@ -56,7 +51,7 @@ export default function AccountPage() {
         } finally {
             setLoading(false);
         }
-    }, [id_user, token]);
+    }, [id_user, showToast]);
 
     useEffect(() => {
         if (id_user) fetchProfile();
@@ -81,7 +76,7 @@ export default function AccountPage() {
                         logo: 'https://api.vietqr.io/img/NCB.png',
                     };
 
-                    setBankList([mockNCB, ...data.data]);
+                    setBankList([mockNCB, ...data.data.filter((bank) => bank.code !== 'NCB')]);
                 } else {
                     showToast('Không lấy được ngân hàng', 'error');
                 }
@@ -95,46 +90,6 @@ export default function AccountPage() {
         fetchBanks();
     }, [showBankModal, showToast]);
 
-    // const handleAvatarChange = async (e) => {
-    //     const file = e.target.files[0];
-    //     if (!file) return;
-
-    //     const reader = new FileReader();
-    //     reader.onloadend = async () => {
-    //         const base64String = reader.result.replace('data:', '').replace(/^.+,/, '');
-
-    //         setProfile((prev) => ({ ...prev, avatarBase64: base64String }));
-
-    //         try {
-    //             setLoading(true);
-
-    //             const formData = new FormData();
-    //             formData.append('id_user', id_user);
-    //             formData.append('avatar', file);
-
-    //             await axios.put(`${API_BASE_URL}/technician/profile/avatar/`, formData, {
-    //                 headers: {
-    //                     Authorization: `Bearer ${token}`,
-    //                 },
-    //             });
-
-    //             showToast('Cập nhật avatar thành công!', 'success');
-    //             await fetchProfile();
-    //             setUser((prev) => ({ ...prev, avatarBase64: base64String }));
-    //             localStorage.setItem(
-    //                 'user',
-    //                 JSON.stringify({ ...JSON.parse(localStorage.getItem('user')), avatarBase64: base64String }),
-    //             );
-    //         } catch (err) {
-    //             showToast('Lỗi cập nhật avatar: ' + (err.response?.data?.message || err.message), 'error');
-    //         } finally {
-    //             setLoading(false);
-    //         }
-    //     };
-
-    //     reader.readAsDataURL(file);
-    // };
-
     const handleAvatarChange = (e) => {
         const file = e.target.files?.[0];
         if (!file) return;
@@ -147,6 +102,7 @@ export default function AccountPage() {
 
         const imageUrl = URL.createObjectURL(file);
 
+        setCroppedAreaPixels(null);
         setCropImage(imageUrl);
         setCrop({ x: 0, y: 0 });
         setZoom(1);
@@ -205,7 +161,7 @@ export default function AccountPage() {
     };
 
     const handleConfirmCrop = async () => {
-        if (!cropImage || !croppedAreaPixels) return;
+        if (loading || !id_user || !cropImage || !croppedAreaPixels) return;
 
         try {
             setShowCropModal(false);
@@ -234,11 +190,7 @@ export default function AccountPage() {
                     formData.append('id_user', id_user);
                     formData.append('avatar', croppedFile);
 
-                    await axios.put(`${API_BASE_URL}/technician/profile/avatar/`, formData, {
-                        headers: {
-                            Authorization: `Bearer ${token}`,
-                        },
-                    });
+                    await apiClient.put('/technician/profile/avatar/', formData);
 
                     showToast('Cập nhật avatar thành công!', 'success');
 
@@ -312,7 +264,7 @@ export default function AccountPage() {
 
     // HÀM UPDATE PROFILE
     const handleUpdateProfile = async () => {
-        if (!profile) return;
+        if (!profile || loading) return;
 
         try {
             setLoading(true);
@@ -328,16 +280,7 @@ export default function AccountPage() {
                 experience_year: profile.experience_year,
             };
 
-            console.log('PAYLOAD UPDATE:', payload);
-            console.log('DOB:', payload.dob);
-            console.log('DOB TYPE:', typeof payload.dob);
-
-            const res = await axios.put(`${API_BASE_URL}/technician/profile/`, payload, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                },
-            });
+            await apiClient.put('/technician/profile/', payload);
 
             showToast('Cập nhật thông tin thành công!', 'success');
 
@@ -359,11 +302,13 @@ export default function AccountPage() {
     };
 
     const handlePaymentDebt = async () => {
+        if (loading || !id_user || !profile) return;
+
         if (!selectedBank) {
             return showToast('Vui lòng chọn ngân hàng', 'error');
         }
 
-        if (!payAmount || Number(payAmount) <= 0) {
+        if (!Number.isFinite(Number(payAmount)) || Number(payAmount) <= 0) {
             return showToast('Nhập số tiền hợp lệ', 'error');
         }
 
@@ -372,26 +317,27 @@ export default function AccountPage() {
         }
 
         try {
+            setLoading(true);
             const payload = {
                 bank: selectedBank,
                 amount: Number(payAmount),
                 id_technician: String(id_user),
             };
 
-            const res = await fetch(`${API_BASE_URL}/technician/payment/debt/`, {
-                method: 'POST',
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    'Content-Type': 'application/json',
-                },
-                body: JSON.stringify(payload),
+            const res = await apiClient.post('/technician/payment/debt/', payload, {
+                responseType: 'text',
             });
 
-            const paymentUrl = await res.text();
+            const paymentUrl = new URL(res.data.trim());
+            if (!['https:', 'http:'].includes(paymentUrl.protocol)) {
+                throw new Error('Đường dẫn thanh toán không hợp lệ');
+            }
 
-            window.location.href = paymentUrl;
-        } catch {
-            showToast('Thanh toán thất bại', 'error');
+            window.location.href = paymentUrl.href;
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Thanh toán thất bại', 'error');
+        } finally {
+            setLoading(false);
         }
     };
 
@@ -516,7 +462,7 @@ export default function AccountPage() {
                             onClick={handleUpdateProfile}
                             className={`px-6 py-2 rounded-lg font-medium shadow-sm text-white
         ${hasChanged() ? 'bg-orange-500 hover:bg-orange-600 cursor-pointer' : 'bg-gray-400 cursor-not-allowed'}`}
-                            disabled={!hasChanged()}
+                            disabled={!hasChanged() || loading}
                         >
                             Lưu thay đổi
                         </button>
@@ -576,7 +522,7 @@ export default function AccountPage() {
                             </button>
 
                             <button
-                                disabled={!selectedBank}
+                                disabled={!selectedBank || loading}
                                 onClick={handlePaymentDebt}
                                 className="flex-1 bg-green-600 text-white py-2 rounded-lg disabled:opacity-50"
                             >

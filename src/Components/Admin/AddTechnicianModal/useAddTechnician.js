@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
-import { API_BASE_URL } from '../../../utils/api.js';
 import getCookie from '../../../utils/getToken.js';
 import { useToast } from '../../../Context/ToastContext.jsx';
+import apiClient from '../../../utils/apiClient.js';
 
 const EMPTY_FORM = {
     full_name: '',
@@ -107,15 +107,7 @@ export default function useAddTechnician({ show, onClose, onSuccess }) {
             setLoading(true);
             setLoadingOverLay(true);
 
-            const res = await fetch(`${API_BASE_URL}/admin/register/technician/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                credentials: 'include',
-                body: JSON.stringify(payload),
-            });
+            const res = await apiClient.post('/admin/register/technician/', payload);
 
             const data = await res.json().catch(() => ({}));
 

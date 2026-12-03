@@ -1,9 +1,8 @@
 import { useState, useEffect } from 'react';
 import { CheckCircle, XCircle } from 'lucide-react';
 import { useToast } from '../../../Context/ToastContext';
-import getCookie from '../../../utils/getToken';
 import { FileText, UserRound, CalendarDays, Banknote, ChevronLeft, ChevronRight } from 'lucide-react';
-import { API_BASE_URL } from '../../../utils/api.js';
+import apiClient from '../../../utils/apiClient';
 
 export default function Invoice() {
     const { showToast } = useToast();
@@ -29,19 +28,17 @@ export default function Invoice() {
     const fetchInvoices = async () => {
         try {
             setLoading(true);
-            const token = getCookie('token');
             const user = JSON.parse(localStorage.getItem('user'));
 
-            if (!token || !user?.id_user) {
+            if (!user?.id_user) {
                 showToast('Vui lòng đăng nhập', 'error');
                 return;
             }
 
-            const res = await fetch(`${API_BASE_URL}/customer/invoices/id=${user.id_user}?pageNo=${pageNo}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
-
-            const json = await res.json();
+            const res = await apiClient.get(
+                `/customer/invoices/id=${encodeURIComponent(user.id_user)}?pageNo=${pageNo}`,
+            );
+            const json = res.data;
 
             if (json.message === 'Success') {
                 setInvoices(json.data || []);
@@ -50,7 +47,7 @@ export default function Invoice() {
                 showToast(json.message || 'Không lấy được hóa đơn', 'error');
             }
         } catch (err) {
-            showToast('Lỗi kết nối server', 'error');
+            showToast(err.response?.data?.message || 'Lỗi kết nối server', 'error');
         } finally {
             setLoading(false);
         }
@@ -98,7 +95,7 @@ export default function Invoice() {
                         logo: 'https://api.vietqr.io/img/NCB.png',
                     };
 
-                    setBankList([mockNCB, ...data.data]);
+                    setBankList([mockNCB, ...data.data.filter((bank) => bank.code !== 'NCB')]);
                 } else {
                     showToast('Không lấy được ngân hàng', 'error');
                 }
@@ -118,7 +115,6 @@ export default function Invoice() {
         if (!payInvoice || !selectedBank) return;
 
         try {
-            const token = getCookie('token');
             const payload = {
                 bank: selectedBank,
                 amount: payInvoice.total_amount,
@@ -127,18 +123,15 @@ export default function Invoice() {
                 userAgent: "WEB"
             };
 
-            const res = await fetch(`${API_BASE_URL}/customer/payment/`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify(payload),
+            const res = await apiClient.post('/customer/payment/', payload, {
+                responseType: 'text',
             });
 
-            const paymentUrl = await res.text();
-            window.location.href = paymentUrl;
-            fetchInvoices();
+            const paymentUrl = new URL(res.data);
+            if (!['https:', 'http:'].includes(paymentUrl.protocol)) {
+                throw new Error('URL thanh toán không hợp lệ');
+            }
+            window.location.href = paymentUrl.href;
         } catch {
             showToast('Thanh toán thất bại', 'error');
         }
@@ -367,7 +360,7 @@ export default function Invoice() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {selectedInvoice.detailInvoiceDTOS.map((d) => (
+                                    {(selectedInvoice.detailInvoiceDTOS || []).map((d) => (
                                         <tr key={d.id_detail_invoice} className="border-t">
                                             <td className="px-3 py-2">{d.name}</td>
                                             <td className="px-3 py-2 text-center">{d.quantity}</td>

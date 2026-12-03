@@ -1,10 +1,9 @@
 import { useState, useContext, useCallback, useEffect } from 'react';
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 import { Lock, Eye, EyeOff } from 'lucide-react';
 import { UserContext } from '../../../Context/UserContext';
 import { useNavigate } from 'react-router-dom';
 import { useToast } from '../../../Context/ToastContext';
-import getCookie from '../../../utils/getToken';
 import OtpForm from '../../../Components/Client/OtpForm/OtpForm';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
 
@@ -26,69 +25,56 @@ export default function PasswordManager() {
     const [showNewPassword, setShowNewPassword] = useState(false);
     const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
-    const token = getCookie('token');
-
     const getTechnicianId = () => {
-        const localUser = localStorage.getItem('user');
-
-        if (!localUser) return null;
-
-        return JSON.parse(localUser).id_user;
+        if (user?.id_user) return user.id_user;
+        try {
+            return JSON.parse(localStorage.getItem('user'))?.id_user ?? null;
+        } catch {
+            return null;
+        }
     };
 
     const id_user = getTechnicianId();
 
-    const fetchProfile = useCallback(async () => {
+    const fetchProfile = useCallback(async (signal) => {
         try {
             setLoading(true);
-
-            const res = await axios.get(`http://localhost:8082/api/technician/profile/id=${id_user}`, {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                },
-            });
-
-            if (!res.data?.data) {
-                throw new Error('Không có dữ liệu');
-            }
-
-            setCurrentEmail(res.data.data.email);
+            setCurrentEmail('');
+            const res = await apiClient.get(
+                `/technician/profile/id=${encodeURIComponent(id_user)}`,
+                { signal },
+            );
+            if (signal.aborted) return;
+            if (!res.data?.data) throw new Error('Không có dữ liệu');
+            setCurrentEmail(res.data.data.email || '');
         } catch (err) {
+            if (signal.aborted || err.code === 'ERR_CANCELED') return;
             showToast('Lỗi load email: ' + (err.response?.data?.message || err.message), 'error');
         } finally {
-            setLoading(false);
+            if (!signal.aborted) setLoading(false);
         }
-    }, [id_user, token, showToast]);
+    }, [id_user, showToast]);
 
     useEffect(() => {
-        if (id_user) {
-            fetchProfile();
-        }
+        if (!id_user) return;
+        const controller = new AbortController();
+        fetchProfile(controller.signal);
+        return () => controller.abort();
     }, [fetchProfile, id_user]);
 
-    const isValid = oldPassword && newPassword && confirmPassword && newPassword === confirmPassword;
+    const isValid = Boolean(currentEmail && oldPassword && newPassword && confirmPassword &&
+        newPassword === confirmPassword && newPassword !== oldPassword);
 
     // GỬI OTP
     const handleSendOtp = async () => {
+        if (loading || !isValid) return;
         try {
             setLoading(true);
-
-            const token = getCookie('token');
-
-            await axios.post(
-                'http://localhost:8082/api/changepassword/',
-                {
-                    old_password: oldPassword,
-                    new_password: newPassword,
-                    email: currentEmail,
-                },
-                {
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                    },
-                    withCredentials: true,
-                },
-            );
+            await apiClient.post('/changepassword/', {
+                old_password: oldPassword,
+                new_password: newPassword,
+                email: currentEmail,
+            });
 
             showToast('OTP đã được gửi về email', 'success');
 
@@ -101,7 +87,13 @@ export default function PasswordManager() {
     };
 
     // LOGOUT
-    const handleLogout = () => {
+    const handleLogout = async () => {
+        try {
+            await apiClient.post('/logout/', {});
+        } catch (error) {
+            showToast('Không thể xác nhận thu hồi phiên đăng nhập trên máy chủ', 'warning');
+        }
+
         localStorage.removeItem('user');
         setUser(null);
 
@@ -110,32 +102,22 @@ export default function PasswordManager() {
 
     // VERIFY OTP
     const verifyOtp = async (otp) => {
+        if (loading) return;
+        if (!/^\d{6}$/.test(String(otp))) {
+            showToast('Vui lòng nhập đầy đủ 6 số OTP', 'error');
+            return;
+        }
         try {
             setLoading(true);
-
-            const res = await fetch('http://localhost:8082/api/verify-otp/', {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                },
-                credentials: 'include',
-                body: JSON.stringify({
-                    email: currentEmail,
-                    otp: otp,
-                    type: 'CHANGE_PASSWORD',
-                }),
+            await apiClient.post('/verify-otp/', {
+                email: currentEmail,
+                otp: otp,
+                type: 'CHANGE_PASSWORD',
             });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                showToast(data.message || 'OTP không đúng', 'error');
-                return;
-            }
 
             showToast('Đổi mật khẩu thành công', 'success');
 
-            handleLogout();
+            await handleLogout();
 
             navigate('/login', {
                 replace: true,
@@ -151,9 +133,7 @@ export default function PasswordManager() {
             setShowNewPassword(false);
             setShowConfirmPassword(false);
         } catch (error) {
-            console.error(error);
-
-            showToast('Lỗi xác thực OTP', 'error');
+            showToast(error.response?.data?.message || 'Lỗi xác thực OTP', 'error');
         } finally {
             setLoading(false);
         }
@@ -161,7 +141,12 @@ export default function PasswordManager() {
 
     // OTP
     if (step === 2) {
-        return <OtpForm email={currentEmail} onVerify={verifyOtp} />;
+        return (
+            <>
+                <OtpForm email={currentEmail} onVerify={verifyOtp} />
+                <LoadingOverlay show={loading} />
+            </>
+        );
     }
 
     return (
@@ -188,6 +173,7 @@ export default function PasswordManager() {
                     "
                     placeholder="Nhập mật khẩu cũ..."
                     value={oldPassword}
+                    disabled={loading}
                     onChange={(e) => setOldPassword(e.target.value)}
                 />
 
@@ -224,6 +210,7 @@ export default function PasswordManager() {
                     "
                     placeholder="Nhập mật khẩu mới..."
                     value={newPassword}
+                    disabled={loading}
                     onChange={(e) => setNewPassword(e.target.value)}
                 />
 
@@ -260,6 +247,7 @@ export default function PasswordManager() {
                     "
                     placeholder="Nhập lại mật khẩu mới..."
                     value={confirmPassword}
+                    disabled={loading}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                 />
 
@@ -285,9 +273,13 @@ export default function PasswordManager() {
                 <p className="text-sm text-red-500 -mt-3 mb-3">Mật khẩu không khớp</p>
             )}
 
+            {newPassword && newPassword === oldPassword && (
+                <p className="text-sm text-red-500 mb-3">Mật khẩu mới phải khác mật khẩu cũ</p>
+            )}
+
             {/* BUTTON */}
             <button
-                disabled={!isValid}
+                disabled={!isValid || loading}
                 onClick={handleSendOtp}
                 className={`
                     w-full
@@ -300,13 +292,13 @@ export default function PasswordManager() {
                     transition
 
                     ${
-                        isValid
+                        isValid && !loading
                             ? 'bg-orange-500 text-white hover:bg-orange-600'
                             : 'bg-gray-300 text-gray-600 cursor-not-allowed'
                     }
                 `}
             >
-                Gửi OTP xác nhận
+                {loading ? 'Đang xử lý...' : 'Gửi OTP xác nhận'}
             </button>
 
             <LoadingOverlay show={loading} />

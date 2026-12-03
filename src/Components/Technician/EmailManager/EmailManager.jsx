@@ -1,12 +1,12 @@
 import { Mail, ShieldCheck } from 'lucide-react';
-import { useState, useContext, useCallback, useEffect } from 'react';
+import { useState, useContext, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
+
 import OtpForm from '../../../Components/Client/OtpForm/OtpForm';
 import { useToast } from '../../../Context/ToastContext';
-import { useNavigate } from 'react-router-dom';
 import { UserContext } from '../../../Context/UserContext';
-import getCookie from '../../../utils/getToken';
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 
 export default function EmailManager() {
     const { user, setUser } = useContext(UserContext);
@@ -16,161 +16,355 @@ export default function EmailManager() {
     const [step, setStep] = useState(1);
     const [loading, setLoading] = useState(false);
 
-    const [currentEmail, setCurrentEmail] = useState(''); // email lấy từ API
-    const [email, setEmail] = useState(''); // email mới để đổi
+    const [currentEmail, setCurrentEmail] = useState('');
+    const [email, setEmail] = useState('');
     const [confirmEmail, setConfirmEmail] = useState('');
 
-    const token = getCookie('token');
-
+    /* GET TECHNICIAN ID */
     const getTechnicianId = () => {
-        const localUser = localStorage.getItem('user');
-        if (!localUser) return null;
-        return JSON.parse(localUser).id_user;
+        if (user?.id_user) {
+            return user.id_user;
+        }
+
+        try {
+            const localUser = localStorage.getItem('user');
+
+            return localUser
+                ? JSON.parse(localUser)?.id_user ?? null
+                : null;
+        } catch {
+            return null;
+        }
     };
 
     const id_user = getTechnicianId();
 
-    //  FETCH CURRENT EMAIL 
-    const fetchProfile = useCallback(async () => {
+    /* FETCH CURRENT EMAIL */
+    useEffect(() => {
+        if (!id_user) return;
+
+        const controller = new AbortController();
+
+        const fetchProfile = async () => {
+            try {
+                setLoading(true);
+                setCurrentEmail('');
+
+                const res = await apiClient.get(
+                    `/technician/profile/id=${encodeURIComponent(id_user)}`,
+                    {
+                        signal: controller.signal,
+                    },
+                );
+
+                if (controller.signal.aborted) return;
+
+                if (!res.data?.data) {
+                    throw new Error('Không có dữ liệu');
+                }
+
+                setCurrentEmail(res.data.data.email || '');
+            } catch (error) {
+                if (
+                    error.code === 'ERR_CANCELED' ||
+                    controller.signal.aborted
+                ) {
+                    return;
+                }
+
+                showToast(
+                    'Lỗi tải email: ' +
+                        (
+                            error.response?.data?.message ||
+                            error.message
+                        ),
+                    'error',
+                );
+            } finally {
+                if (!controller.signal.aborted) {
+                    setLoading(false);
+                }
+            }
+        };
+
+        fetchProfile();
+
+        return () => controller.abort();
+    }, [id_user, showToast]);
+
+    /* VALIDATE EMAIL */
+    const normalizedEmail = email.trim();
+    const normalizedConfirmEmail = confirmEmail.trim();
+
+    const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(
+        normalizedEmail,
+    );
+
+    const isValid = Boolean(
+        currentEmail &&
+        normalizedEmail &&
+        normalizedConfirmEmail &&
+        isEmailValid &&
+        normalizedEmail === normalizedConfirmEmail &&
+        normalizedEmail.toLowerCase() !==
+            currentEmail.trim().toLowerCase()
+    );
+
+    /* SEND OTP */
+    const handleSendOtp = async () => {
+        if (loading || !isValid) return;
+
         try {
             setLoading(true);
-            const res = await axios.get(`http://localhost:8082/api/technician/profile/id=${id_user}`, {
-                headers: { Authorization: `Bearer ${token}` },
-            });
 
-            if (!res.data?.data) throw new Error('Không có dữ liệu');
+            const payload = {
+                old_email: currentEmail,
+                new_email: normalizedEmail,
+            };
 
-            setCurrentEmail(res.data.data.email); // chỉ gán currentEmail
-        } catch (err) {
-            showToast('Lỗi load email: ' + (err.response?.data?.message || err.message), 'error');
-        } finally {
-            setLoading(false);
-        }
-    }, [id_user, token]);
+            await apiClient.put('/email', payload);
 
-    useEffect(() => {
-        if (id_user) fetchProfile();
-    }, [fetchProfile, id_user]);
-
-    const isValid = email && confirmEmail && email === confirmEmail && email !== currentEmail;
-
-    // SEND OTP 
-    const handleSendOtp = async () => {
-        setLoading(true);
-        try {
-            await axios.put(
-                `http://localhost:8081/api/email`,
-                {
-                    old_email: currentEmail,
-                    new_email: email,
-                },
-                {
-                    headers: { Authorization: `Bearer ${token}` },
-                    withCredentials: true,
-                },
+            showToast(
+                'OTP đã gửi về email hiện tại',
+                'success',
             );
 
-            showToast('OTP đã gửi về email hiện tại', 'success');
             setStep(2);
-        } catch (err) {
-            showToast('Không thể gửi OTP', 'error');
+        } catch (error) {
+            console.error(
+                'Lỗi gửi OTP:',
+                error.response?.status,
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Không thể gửi OTP',
+                'error',
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    //  LOGOUT 
-    const handleLogout = () => {
-        localStorage.removeItem('user');
-        setUser(null);
-        document.cookie = 'token=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
+    /* LOGOUT */
+    const handleLogout = async () => {
+        try {
+            // Thu hồi Refresh Token trên backend
+            await apiClient.post('/logout/', {});
+        } catch (error) {
+            console.error(
+                'Lỗi đăng xuất:',
+                error.response?.status,
+            );
+
+            showToast(
+                'Không thể xác nhận đã thu hồi phiên đăng nhập trên máy chủ',
+                'warning',
+            );
+        } finally {
+            localStorage.removeItem('user');
+
+            document.cookie = 'token=; Max-Age=0; path=/';
+
+            setUser(null);
+
+            navigate('/login', {
+                replace: true,
+            });
+        }
     };
 
-    //  VERIFY OTP 
+    /* VERIFY OTP */
     const verifyOtp = async (otp) => {
+        if (loading) return;
+
+        if (!/^\d{6}$/.test(String(otp))) {
+            showToast(
+                'Vui lòng nhập đầy đủ 6 số OTP',
+                'error',
+            );
+            return;
+        }
+
         try {
             setLoading(true);
-            const res = await fetch('http://localhost:8082/api/verify-otp/', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                credentials: 'include',
-                body: JSON.stringify({ otp }),
-            });
 
-            const data = await res.json();
-            if (!res.ok) {
-                showToast(data.message || 'OTP sai', 'error');
-                return;
-            }
+            const payload = {
+                otp,
+            };
 
-            showToast('Đổi email thành công!', 'success');
-            handleLogout();
-            navigate('/login', { replace: true });
+            await apiClient.post('/verify-otp/', payload);
 
+            showToast(
+                'Đổi email thành công!',
+                'success',
+            );
+
+            setEmail('');
+            setConfirmEmail('');
             setStep(1);
-        } catch {
-            showToast('Lỗi xác thực OTP', 'error');
+
+            await handleLogout();
+        } catch (error) {
+            console.error(
+                'Lỗi xác thực OTP:',
+                error.response?.status,
+            );
+
+            showToast(
+                error.response?.data?.message ||
+                    'Lỗi xác thực OTP',
+                'error',
+            );
         } finally {
             setLoading(false);
         }
     };
 
-    if (step === 2) return <OtpForm email={currentEmail} onVerify={verifyOtp} />;
+    /* OTP SCREEN */
+    if (step === 2) {
+        return (
+            <>
+                <OtpForm
+                    email={currentEmail}
+                    onVerify={verifyOtp}
+                />
+
+                <LoadingOverlay show={loading} />
+            </>
+        );
+    }
 
     return (
         <div className="bg-white p-6 rounded-xl shadow">
+            {/* HEADER */}
             <h2 className="text-xl font-bold mb-4 flex items-center gap-2">
                 <Mail className="w-5 h-5 text-orange-500" />
                 Cập nhật email
             </h2>
 
             <div className="space-y-4">
+                {/* CURRENT EMAIL */}
                 <div>
-                    <label className="text-sm text-gray-500">Email hiện tại</label>
+                    <label className="text-sm text-gray-500">
+                        Email hiện tại
+                    </label>
+
                     <input
+                        type="email"
                         value={currentEmail}
                         readOnly
-                        className="mt-1 w-full p-4 rounded-xl border bg-gray-100 cursor-not-allowed"
+                        placeholder="Email hiện tại"
+                        className="
+                            mt-1 w-full p-4 rounded-xl
+                            border bg-gray-100
+                            cursor-not-allowed
+                        "
                     />
                 </div>
 
+                {/* NEW EMAIL */}
                 <div>
-                    <label className="text-sm text-gray-500">Email mới</label>
+                    <label className="text-sm text-gray-500">
+                        Email mới
+                    </label>
+
                     <input
                         type="email"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
-                        className="mt-1 w-full p-4 rounded-xl border outline-orange-500"
+                        disabled={loading}
+                        onChange={(e) =>
+                            setEmail(e.target.value)
+                        }
+                        placeholder="Nhập email mới"
+                        autoComplete="email"
+                        className={`
+                            mt-1 w-full p-4 rounded-xl
+                            border outline-orange-500
+                            disabled:bg-gray-100
+                            ${
+                                email && !isEmailValid
+                                    ? 'border-red-400'
+                                    : 'border-gray-300'
+                            }
+                        `}
                     />
+
+                    {email && !isEmailValid && (
+                        <p className="text-sm text-red-500 mt-1">
+                            Email không đúng định dạng
+                        </p>
+                    )}
+
+                    {normalizedEmail &&
+                        normalizedEmail.toLowerCase() ===
+                            currentEmail.trim().toLowerCase() && (
+                            <p className="text-sm text-red-500 mt-1">
+                                Email mới không được trùng email hiện tại
+                            </p>
+                        )}
                 </div>
 
+                {/* CONFIRM EMAIL */}
                 <div>
-                    <label className="text-sm text-gray-500">Xác nhận email mới</label>
+                    <label className="text-sm text-gray-500">
+                        Xác nhận email mới
+                    </label>
+
                     <input
                         type="email"
                         value={confirmEmail}
-                        onChange={(e) => setConfirmEmail(e.target.value)}
-                        className="mt-1 w-full p-4 rounded-xl border outline-orange-500"
+                        disabled={loading}
+                        onChange={(e) =>
+                            setConfirmEmail(e.target.value)
+                        }
+                        placeholder="Nhập lại email mới"
+                        className={`
+                            mt-1 w-full p-4 rounded-xl
+                            border outline-orange-500
+                            disabled:bg-gray-100
+                            ${
+                                confirmEmail &&
+                                normalizedEmail !==
+                                    normalizedConfirmEmail
+                                    ? 'border-red-400'
+                                    : 'border-gray-300'
+                            }
+                        `}
                     />
-                </div>
 
-                {email && confirmEmail && email !== confirmEmail && (
-                    <p className="text-sm text-red-500">Email xác nhận không khớp</p>
-                )}
+                    {email &&
+                        confirmEmail &&
+                        normalizedEmail !==
+                            normalizedConfirmEmail && (
+                            <p className="text-sm text-red-500 mt-1">
+                                Email xác nhận không khớp
+                            </p>
+                        )}
+                </div>
             </div>
 
+            {/* SUBMIT BUTTON */}
             <button
-                disabled={!isValid}
+                type="button"
+                disabled={!isValid || loading}
                 onClick={handleSendOtp}
-                className={`mt-6 w-full py-3 rounded-xl font-semibold flex items-center justify-center gap-2
+                className={`
+                    mt-6 w-full py-3 rounded-xl
+                    font-semibold flex items-center
+                    justify-center gap-2 transition
                     ${
-                        isValid
+                        isValid && !loading
                             ? 'bg-orange-500 text-white hover:bg-orange-600'
                             : 'bg-gray-300 text-gray-500 cursor-not-allowed'
-                    }`}
+                    }
+                `}
             >
                 <ShieldCheck className="w-5 h-5" />
-                Lưu email mới
+
+                {loading
+                    ? 'Đang xử lý...'
+                    : 'Lưu email mới'}
             </button>
 
             <LoadingOverlay show={loading} />

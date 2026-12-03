@@ -1,5 +1,4 @@
-import { useEffect, useState, useContext } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useState, useContext, useRef, useCallback } from 'react';
 import { jwtDecode } from 'jwt-decode';
 import TechnicianDashboard from '../../../Components/Technician/TechnicianDashboard/TechnicianDashboard';
 import RepairRequest from '../../../Components/Technician/RepairRequest/RepairRequest';
@@ -7,7 +6,7 @@ import Notification from '../../../Components/Technician/Notifications/Notificat
 import Account from '../../../Components/Technician/Account/Account';
 import SkillManager from '../../../Components/Technician/SkillManager/SkillManager';
 import LocationManager from '../../../Components/Technician/LocationManager/LocationManager';
-import axios from 'axios';
+import apiClient from '../../../utils/apiClient';
 import { UserContext } from '../../../Context/UserContext';
 import { addWebSocketListener } from '../../../utils/stompClient';
 import { useToast } from '../../../Context/ToastContext';
@@ -16,10 +15,8 @@ import TechnicianScheduleList from '../../../Components/Technician/TechnicianSch
 import EmailManager from '../../../Components/Technician/EmailManager/EmailManager';
 import PasswordManager from '../../../Components/Technician/PasswordManager/PasswordManager';
 import ServiceManager from '../../../Components/Technician/ServiceManager/ServiceManager';
-import { API_BASE_URL } from '../../../utils/api';
 import { Bell, Clock, X, Check } from 'lucide-react';
 export default function TechnicianHome({ active }) {
-    const navigate = useNavigate();
     const { showToast } = useToast();
     const { user, setUser } = useContext(UserContext);
     const [open, setOpen] = useState(false);
@@ -27,166 +24,92 @@ export default function TechnicianHome({ active }) {
     const [notification, setNotification] = useState(null);
     const [countdown, setCountdown] = useState(60);
 
+    const actionRef = useRef(false);
+    const [processing, setProcessing] = useState(false);
+    const technicianId = user?.id_user;
+
     useEffect(() => {
+        const controller = new AbortController();
         const fetchUser = async () => {
             try {
-                const res = await axios.get(`${API_BASE_URL}/me/`, { withCredentials: true });
-                if (typeof res.data === 'object') {
+                const res = await apiClient.get('/me/', { signal: controller.signal });
+                if (controller.signal.aborted) return;
+                if (res.data?.id_user) {
                     setUser(res.data);
-                } else {
-                    setUser(null);
+                    localStorage.setItem('user', JSON.stringify(res.data));
                 }
-                localStorage.setItem('user', JSON.stringify(res.data));
-            } catch (err) {
-                console.log('Chưa login');
+            } catch (error) {
+                if (!controller.signal.aborted) console.error('Lỗi tải tài khoản:', error);
             }
         };
         fetchUser();
-    }, []);
+        return () => controller.abort();
+    }, [setUser]);
 
-    //  AUTH + WEBSOCKET 
+    // AUTH + WEBSOCKET
     useEffect(() => {
+        if (!technicianId) return;
         const token = getCookie('token');
-
-        if (!token) {
-            // navigate('/login');
-            return;
-        }
-
-        let decoded;
+        if (!token) return;
         try {
-            decoded = jwtDecode(token);
-        } catch (err) {
-            // navigate('/login');
+            if (!(jwtDecode(token).roles || []).includes('TECHNICIAN')) return;
+        } catch {
             return;
         }
-
-        const roles = decoded.roles || [];
-
-        if (!roles.includes('TECHNICIAN')) {
-            // navigate('/login');
-            return;
-        }
-
         const unsubscribe = addWebSocketListener((msg) => {
-            setNotification(msg);
-            if (msg.type != 'REQUEST_CREATED') {
+            if (msg.type === 'REQUEST_CREATED') {
+                setNotification(msg);
+                setCountdown(60);
+                setOpen(true);
+            } else {
                 showToast(msg.body, 'success');
                 setOpen(false);
                 setNotification(null);
-            } else {
-                setOpen(true);
-                setCountdown(60);
             }
         });
+        return () => unsubscribe();
+    }, [technicianId, showToast]);
 
-        return () => {
-            unsubscribe();
-        };
-    }, [navigate]);
-
-    //  COUNTDOWN 60s 
-    useEffect(() => {
-        if (!notification) return;
-
-        // Khởi tạo countdown 60s
-        setCountdown(60);
-
-        const timer = setInterval(() => {
-            setCountdown((prev) => {
-                if (prev <= 1) {
-                    // Gọi API refuse khi hết thời gian
-                    handleReject();
-                    return 0;
-                }
-                return prev - 1;
-            });
-        }, 1000);
-
-        return () => clearInterval(timer);
-    }, [notification]);
-
-    const getTechnicianId = () => {
-        // fallback localStorage
-        const localUser = localStorage.getItem('user');
-        if (!localUser) return null;
-        return JSON.parse(localUser).id_user;
-    };
-
-    //  ACTIONS 
-    const handleAccept = async () => {
-        if (!notification) return;
-        try {
-            // Lấy id_technician từ token
-            const token = getCookie('token');
-            const id_technician = getTechnicianId();
-
-            // Lấy id_request từ notification
-            const id_request = notification.id_request;
-
-            // Gọi API
-            const res = await fetch(`${API_BASE_URL}/technician/accept-request/`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ id_technician, id_request }),
-            });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                // console.error('Lỗi khi accept request:', data);
-                showToast(`Lỗi: ${data.message || 'Không xác định'}`, 'error');
-            } else {
-                console.log('ACCEPT JOB SUCCESS:', data);
-            }
-        } catch (err) {
-            showToast(`Có lỗi xảy ra, vui lòng thử lại`, 'error');
-        } finally {
+    const handleAction = useCallback(async (accept) => {
+        if (!notification || actionRef.current) return;
+        const id_request = notification.id_request;
+        if (!technicianId || !id_request) {
+            showToast('Thiếu thông tin yêu cầu hoặc kỹ thuật viên', 'error');
             setOpen(false);
-            setNotification(null); // đóng popup
+            setNotification(null);
+            return;
         }
-    };
-
-    const handleReject = async () => {
-        if (!notification) return;
-
-        setOpen(false);
-        setNotification(null);
-
+        actionRef.current = true;
+        setProcessing(true);
         try {
-            // Lấy token và id_technician
-            const token = getCookie('token');
-            const id_technician = getTechnicianId(); // hàm của bạn lấy từ token
-
-            // Lấy id_request từ notification
-            const id_request = notification.id_request;
-
-            // Gọi API refuse
-            const res = await fetch(`${API_BASE_URL}/technician/refuse-request/`, {
-                method: 'PUT',
-                headers: {
-                    'Content-Type': 'application/json',
-                    Authorization: `Bearer ${token}`,
-                },
-                body: JSON.stringify({ id_technician, id_request }),
-            });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                console.error('Lỗi khi refuse request:', data);
-                showToast(`Lỗi: ${data.message || 'Không xác định'}`, 'error');
-            } else {
-                console.log('REJECT JOB SUCCESS:', data);
-            }
-        } catch (err) {
-            console.error('Exception refuse request:', err);
-            showToast(`Có lỗi xảy ra, vui lòng thử lại`, 'error');
+            await apiClient.put(
+                accept ? '/technician/accept-request/' : '/technician/refuse-request/',
+                { id_technician: technicianId, id_request },
+            );
+        } catch (error) {
+            showToast(error.response?.data?.message || 'Có lỗi xảy ra, vui lòng thử lại', 'error');
+        } finally {
+            setNotification((current) => current === notification ? null : current);
+            actionRef.current = false;
+            setProcessing(false);
         }
-    };
+    }, [notification, technicianId, showToast]);
+
+    const handleAccept = () => handleAction(true);
+    const handleReject = () => handleAction(false);
+
+    // Countdown: không gọi API bên trong state updater
+    useEffect(() => {
+        if (!open || !notification || processing || countdown <= 0) return;
+        const timer = setTimeout(() => setCountdown((prev) => Math.max(0, prev - 1)), 1000);
+        return () => clearTimeout(timer);
+    }, [open, notification, processing, countdown]);
+
+    useEffect(() => {
+        if (open && notification && countdown === 0 && !processing) {
+            handleAction(false);
+        }
+    }, [open, notification, countdown, processing, handleAction]);
 
     useEffect(() => {
         const query = new URLSearchParams(window.location.search);
@@ -201,7 +124,9 @@ export default function TechnicianHome({ active }) {
             showToast('Thanh toán công nợ thất bại', 'error');
         }
 
-        window.history.replaceState({}, '', '/technician/home');
+        if (payment === 'success' || payment === 'failed') {
+            window.history.replaceState({}, '', '/technician/home');
+        }
     }, []);
     return (
         <>
@@ -233,6 +158,7 @@ export default function TechnicianHome({ active }) {
                             {/* Close */}
                             <button
                                 onClick={handleReject}
+                                disabled={processing}
                                 className="
                         w-9 h-9 rounded-full
                         flex items-center justify-center
@@ -279,6 +205,7 @@ export default function TechnicianHome({ active }) {
                                 {/* Reject */}
                                 <button
                                     onClick={handleReject}
+                                disabled={processing}
                                     className="
                             flex-1
                             flex items-center justify-center gap-2
@@ -299,6 +226,7 @@ export default function TechnicianHome({ active }) {
                                 {/* Accept */}
                                 <button
                                     onClick={handleAccept}
+                                    disabled={processing}
                                     className="
                             flex-1
                             flex items-center justify-center gap-2

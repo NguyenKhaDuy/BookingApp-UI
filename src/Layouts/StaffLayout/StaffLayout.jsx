@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 
-import StaffSidebar from '../../Components/Staff/Sidebar/Sidebar';
+import StaffSidebar from '../../Components/Staff/Sidebar/StaffSidebar';
 import StaffHeader from '../../Components/Staff/Header/StaffHeader';
 import StaffHome from '../../Pages/Staff/StaffHome/StaffHome';
 
