@@ -1,6 +1,7 @@
-import AdminCustomers from '../../../Components/Admin/AdminUsers/AdminCustomers/AdminCustomers';
+
+import AdminCustomers from '../../../Components/Admin/AdminUsers/AdminCustomers/AdminCustomer';
 import AdminTechnicians from '../../../Components/Admin/AdminUsers/AdminTechnicians/AdminTechnicians';
-import { Fragment } from 'react/jsx-runtime';
+
 import ManageLevel from '../../../Components/Admin/ManageLevel/ManageLevel';
 import ManageFeedback from '../../../Components/Admin/ManageFeedback/ManageFeedback';
 import ManageRequest from '../../../Components/Admin/ManageRequest/ManageRequest';
@@ -14,27 +15,59 @@ import ServiceManager from '../../../Components/Admin/ServiceManager/ServiceMana
 import SkillManager from '../../../Components/Admin/SkillManager/SkillManager';
 import StatusManager from '../../../Components/Admin/StatusManager/StatusManager';
 import StatisticsChart from '../../../Components/Admin/StatisticsChart/StatisticsChart';
+import ManagePromotions from '../../../Components/Admin/Promotion/ManagePromotion';
+import ManageVouchers from '../../../Components/Admin/Voucher/ManageVoucher';
+import StaffManagement from '../../../Components/Admin/AdminUsers/StaffManagement/StaffManagement';
 
+// Quản lý AI
+import AiAdminPage from '../../../Components/Admin/AiAdmin/AiAdminPage';
 
 export default function AdminHome({ active }) {
+    const aiTabs = {
+        'ai-intents': 'intents',
+        'ai-examples': 'examples',
+        'ai-knowledge': 'knowledge',
+    };
+
+    const selectedAiTab = aiTabs[active];
+
     return (
-        <Fragment>
+        <>
+            {/* Dashboard */}
             {active === 'dashboard' && <StatisticsChart />}
+
+            {/* Người dùng */}
             {active === 'users-customer' && <AdminCustomers />}
             {active === 'users-technician' && <AdminTechnicians />}
+            {active === 'users-staff' && <StaffManagement />}
 
+            {/* Quản lý AI */}
+            {selectedAiTab && (
+                <AiAdminPage
+                    key={selectedAiTab}
+                    initialTab={selectedAiTab}
+                />
+            )}
+
+            {/* Các chức năng quản lý khác */}
             {active === 'manage-level' && <ManageLevel />}
             {active === 'manage-feedback' && <ManageFeedback />}
             {active === 'manage-requests' && <ManageRequest />}
             {active === 'manage-location' && <LocationManager />}
             {active === 'manage-notification' && <NotificationManager />}
-            {active === 'manage-notification-type' && <NotificationTypeManager />}
+            {active === 'manage-notification-type' && (
+                <NotificationTypeManager />
+            )}
             {active === 'manage-otp' && <OtpManager />}
-            {active === 'manage-payment-method' && <PaymentMethodManager />}
+            {active === 'manage-payment-method' && (
+                <PaymentMethodManager />
+            )}
+            {active === 'manage-voucher' && <ManageVouchers />}
+            {active === 'manage-promotion' && <ManagePromotions />}
             {active === 'manage-role' && <RoleManager />}
             {active === 'manage-service' && <ServiceManager />}
             {active === 'manage-skill' && <SkillManager />}
             {active === 'manage-status' && <StatusManager />}
-        </Fragment>
+        </>
     );
 }

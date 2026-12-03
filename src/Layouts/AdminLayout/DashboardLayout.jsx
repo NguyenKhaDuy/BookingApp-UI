@@ -4,22 +4,42 @@ import AdminHome from '../../Pages/Admin/AdminHome/AdminHome';
 import { useEffect, useState } from 'react';
 
 export default function DashboardLayout() {
+    // Lấy menu đang hoạt động trước khi reload
+    const [active, setActive] = useState(() => {
+        return localStorage.getItem('adminActiveMenu') || 'dashboard';
+    });
+
+    const [open, setOpen] = useState(true);
+
+    // Tiêu đề trang
     useEffect(() => {
         document.title = 'Admin Dashboard - Booking app';
     }, []);
 
-    const [active, setActive] = useState('dashboard');
-    const [open, setOpen] = useState(true); // điều khiển mở/đóng sidebar
+    // Lưu menu mỗi khi người dùng chuyển trang
+    useEffect(() => {
+        localStorage.setItem('adminActiveMenu', active);
+    }, [active]);
 
     return (
-        <div className="min-h-screen bg-gray-50 flex">
+        <div className="flex min-h-screen bg-gray-50">
             {/* Sidebar */}
-            <AdminSidebar active={active} setActive={setActive} open={open} setOpen={setOpen} />
+            <AdminSidebar
+                active={active}
+                setActive={setActive}
+                open={open}
+                setOpen={setOpen}
+            />
 
             {/* Main content */}
-            <div className={`flex-1 flex flex-col transition-all duration-300 ${open ? 'ml-64' : 'ml-20'}`}>
+            <div
+                className={`flex flex-1 flex-col transition-all duration-300 ${
+                    open ? 'ml-64' : 'ml-20'
+                }`}
+            >
                 <Header />
-                <div className="p-6 overflow-y-auto">
+
+                <div className="overflow-y-auto p-6">
                     <AdminHome active={active} />
                 </div>
             </div>

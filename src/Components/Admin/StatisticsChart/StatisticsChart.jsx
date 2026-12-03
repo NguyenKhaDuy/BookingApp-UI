@@ -1,6 +1,6 @@
-import MonthlyOrderStatistic from "../Charts/MonthlyOrderServiceChart";
-import OrderChart from "../Charts/OrderChart";
-import RevenueChart from "../Charts/RevenueChart";
+import MonthlyOrderStatistic from "../Charts/MonthlyOrderServiceChart/MonthlyOrderStatistic";
+import OrderChart from "../Charts/OrderChart/OrderChart";
+import RevenueChart from "../Charts/RevenueChart/RevenueChart";
 
 
 export default function StatisticsChart() {

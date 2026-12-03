@@ -1,0 +1,37 @@
+import React from "react";
+import { Search } from 'lucide-react';
+import { input, statuses } from './voucherUtils';
+export default function VoucherToolbar({ search, setSearch, filter, setFilter, statusLoading, statusError, statusOptions }) {
+ return (
+<div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
+    <div>
+        <h2 className="font-bold">Danh sách voucher</h2>
+        <p className="text-xs text-slate-500">Tìm kiếm và lọc trên trang hiện tại</p>
+    </div>
+    <div className="flex flex-wrap gap-2">
+        <div className="relative">
+            <Search size={16} className="absolute left-3 top-3 text-slate-400" />
+            <input
+                className={`${input} pl-9`}
+                placeholder="Tìm mã hoặc khuyến mãi"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+            />
+        </div>
+        <select
+            disabled={statusLoading || !!statusError}
+            className={`${input} w-auto`}
+            value={filter}
+            onChange={(e) => setFilter(e.target.value)}
+        >
+            <option value="ALL">Tất cả trạng thái</option>
+            {statusOptions.map((k) => (
+                <option key={k} value={k}>
+                    {statuses[k]?.[0] || k}
+                </option>
+            ))}
+        </select>
+    </div>
+</div>
+ );
+}

@@ -36,10 +36,6 @@ const PHOTON_URL = "https://photon.komoot.io/api/";
 const MAX_IMAGES = 5;
 const MAX_DESCRIPTION_LENGTH = 500;
 
-// =========================
-// FORMAT HELPERS
-// =========================
-
 const formatDate = (date) => {
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -106,10 +102,6 @@ const calculateDistance = (lat1, lon1, lat2, lon2) => {
   );
 };
 
-// =========================
-// MAIN COMPONENT
-// =========================
-
 export default function BookingTechnicianForm() {
   const navigate = useNavigate();
   const { idTech } = useParams();
@@ -118,10 +110,6 @@ export default function BookingTechnicianForm() {
   const calendarRef = useRef(null);
   const mountedRef = useRef(false);
   const searchRequestRef = useRef(0);
-
-  // =========================
-  // STATE
-  // =========================
 
   const [services, setServices] = useState([]);
   const [selectedService, setSelectedService] = useState(null);
@@ -169,10 +157,6 @@ export default function BookingTechnicianForm() {
   const [showCalendar, setShowCalendar] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  // =========================
-  // LIFECYCLE
-  // =========================
-
   useEffect(() => {
     mountedRef.current = true;
 
@@ -216,10 +200,6 @@ export default function BookingTechnicianForm() {
     };
   }, [images]);
 
-  // =========================
-  // CUSTOMER
-  // =========================
-
   const getCustomerId = () => {
     try {
       const user = localStorage.getItem("user");
@@ -239,10 +219,6 @@ export default function BookingTechnicianForm() {
       return null;
     }
   };
-
-  // =========================
-  // LOAD SERVICES
-  // =========================
 
   const fetchServices = useCallback(async () => {
     setServiceLoading(true);
@@ -304,10 +280,6 @@ export default function BookingTechnicianForm() {
   useEffect(() => {
     fetchServices();
   }, [fetchServices]);
-
-  // =========================
-  // ADDRESS SEARCH
-  // =========================
 
   const searchAddressWithPhoton = async (
     keyword,
@@ -585,10 +557,6 @@ export default function BookingTechnicianForm() {
     }
   };
 
-  // =========================
-  // CURRENT LOCATION
-  // =========================
-
   const handleGetCurrentLocation = () => {
     if (!navigator.geolocation) {
       showToast(
@@ -734,10 +702,6 @@ export default function BookingTechnicianForm() {
     );
   };
 
-  // =========================
-  // DATE / TIME
-  // =========================
-
   const handleDateSelect = (date) => {
     if (!date) return;
 
@@ -763,10 +727,6 @@ export default function BookingTechnicianForm() {
   const handleTimeChange = (value) => {
     setScheduledTime(value);
   };
-
-  // =========================
-  // IMAGES
-  // =========================
 
   const handleImageUpload = (event) => {
     const files = Array.from(event.target.files || []);
@@ -823,10 +783,6 @@ export default function BookingTechnicianForm() {
       )
     );
   };
-
-  // =========================
-  // SUBMIT
-  // =========================
 
   const handleSubmit = () => {
     if (submitting) return;
@@ -960,10 +916,6 @@ export default function BookingTechnicianForm() {
       },
     });
   };
-
-  // =========================
-  // UI
-  // =========================
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] py-8 px-4 sm:px-6">
@@ -1394,9 +1346,6 @@ export default function BookingTechnicianForm() {
         </div>
       </div>
 
-      {/* =========================
-          MODAL CHỌN DỊCH VỤ
-      ========================= */}
       {serviceModalVisible && (
         <div
           className="fixed inset-0 z-[1000] bg-black/40
@@ -1514,9 +1463,6 @@ export default function BookingTechnicianForm() {
         </div>
       )}
 
-      {/* =========================
-          MODAL CHỌN ĐỊA CHỈ
-      ========================= */}
       {addressModalVisible && (
         <div
           className="fixed inset-0 z-[1000] bg-black/40

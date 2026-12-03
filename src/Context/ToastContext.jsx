@@ -22,7 +22,7 @@ export const ToastProvider = ({ children }) => {
             {toast && (
                 <div
                     className={`
-                        fixed bottom-6 right-6 z-50
+                        fixed bottom-6 right-6 z-500000
                         min-w-[260px] max-w-sm
                         px-4 py-3 rounded-xl shadow-lg
                         flex items-center justify-between gap-4
