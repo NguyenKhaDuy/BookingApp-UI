@@ -1,13 +1,13 @@
-import React from 'react';
 import { Mail, Phone, Eye } from 'lucide-react';
-import Avatar from './Avatar';
-import StatusBadge from './StatusBadge';
-import { getStatus } from './customerUtils ';
-export default function CustomerRow({ c, setDetail, setDetailError, setLoadingDetail, setSelected }) {
+import Avatar from './Avatar.jsx';
+import StatusBadge from './StatusBadge.jsx';
+import { getStatus } from './customerUtils.js';
+
+export default function CustomerRow({ c, openDetail }) {
     return (
-        <tr key={c.id_user} className="hover:bg-orange-50/30">
-            <td className="px-3 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+        <tr key={c.id_user} className="transition-colors hover:bg-orange-50/40">
+            <td className="px-5 py-4">
+                <div className="flex min-w-0 items-center gap-3">
                     <Avatar customer={c} />
                     <div className="min-w-0">
                         <p className="break-words font-semibold text-slate-800">{c.full_name || '---'}</p>
@@ -17,7 +17,7 @@ export default function CustomerRow({ c, setDetail, setDetailError, setLoadingDe
                     </div>
                 </div>
             </td>
-            <td className="px-3 py-3">
+            <td className="px-5 py-4">
                 <div className="flex items-start gap-1.5 text-slate-600">
                     <Mail size={14} className="mt-0.5 shrink-0 text-slate-400" />
                     <span className="min-w-0 break-all">{c.email || '---'}</span>
@@ -27,21 +27,16 @@ export default function CustomerRow({ c, setDetail, setDetailError, setLoadingDe
                     <span className="break-all">{c.phone_number || '---'}</span>
                 </div>
             </td>
-            <td className="px-3 py-3">
+            <td className="px-5 py-4">
                 <StatusBadge status={getStatus(c)} />
             </td>
-            <td className="px-3 py-3">
+            <td className="px-5 py-4">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <button
                         title="Xem chi tiết"
                         aria-label="Xem chi tiết"
-                        onClick={() => {
-                            setDetail(c);
-                            setDetailError('');
-                            setLoadingDetail(true);
-                            setSelected(c);
-                        }}
-                        className="rounded-lg bg-orange-50 p-2 text-orange-600 hover:bg-orange-100"
+                        onClick={() => openDetail(c)}
+                        className="rounded-xl border border-orange-100 bg-orange-50 p-2.5 text-orange-600 transition hover:bg-orange-100"
                     >
                         <Eye size={17} />
                     </button>

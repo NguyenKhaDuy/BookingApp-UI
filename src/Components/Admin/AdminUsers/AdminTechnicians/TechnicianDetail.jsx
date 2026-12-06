@@ -14,7 +14,7 @@ export default function TechnicianDetail({ data }) {
     const schedules = Array.isArray(data.technicianScheduleDTOS) ? data.technicianScheduleDTOS : [];
     const ratings = Array.isArray(data.ratingDTOS) ? data.ratingDTOS : [];
     const wallet = data.technicianWalletDTO;
-    const banks = wallet?.linkBankAccountDTOS || [];
+    const banks = Array.isArray(wallet?.linkBankAccountDTOS) ? wallet.linkBankAccountDTOS : [];
     return (
         <>
             <DetailProfile data={data} />

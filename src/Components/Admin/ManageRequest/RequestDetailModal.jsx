@@ -1,33 +1,88 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+
 import RequestDetailHeader from './RequestDetailHeader.jsx';
 import RequestInformation from './RequestInformation.jsx';
 import RequestDescription from './RequestDescription.jsx';
 import RequestImages from './RequestImages.jsx';
 import RequestInvoice from './RequestInvoice.jsx';
 import RequestFeedback from './RequestFeedback.jsx';
-export default function RequestDetailModal({ detail, setOpen, setPreview }) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
-            <div className="flex w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-2xl">
-                <RequestDetailHeader detail={detail} setOpen={setOpen} />
-                <div className="max-h-[75vh] space-y-5 overflow-y-auto px-6 py-5 text-sm text-gray-700">
+
+export default function RequestDetailModal({ detail, setOpen, setPreview, preview }) {
+    useEffect(() => {
+        const oldOverflow = document.body.style.overflow;
+
+        document.body.style.overflow = 'hidden';
+
+        return () => {
+            document.body.style.overflow = oldOverflow;
+        };
+    }, []);
+
+    useEffect(() => {
+        const handleKeyDown = (e) => {
+            if (e.key === 'Escape' && !preview) {
+                setOpen(false);
+            }
+        };
+
+        window.addEventListener('keydown', handleKeyDown);
+
+        return () => {
+            window.removeEventListener('keydown', handleKeyDown);
+        };
+    }, [preview, setOpen]);
+
+    if (!detail) return null;
+
+    return createPortal(
+        <div
+            className="fixed inset-0 z-[9999] !m-0 flex items-center justify-center bg-black/50 p-4"
+            onClick={() => {
+                if (!preview) {
+                    setOpen(false);
+                }
+            }}
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Chi tiết yêu cầu"
+                onClick={(e) => e.stopPropagation()}
+                className="relative flex max-h-[90dvh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            >
+                {/* HEADER */}
+                <div className="shrink-0">
+                    <RequestDetailHeader detail={detail} setOpen={setOpen} />
+                </div>
+
+                {/* BODY */}
+                <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain bg-slate-50 p-4 md:p-5">
                     <RequestInformation detail={detail} />
+
                     <RequestDescription detail={detail} />
+
                     <RequestImages detail={detail} setPreview={setPreview} />
+
                     {detail.invoices && <RequestInvoice detail={detail} />}
-                    {detail.feedback?.length > 0 && <RequestFeedback detail={detail} />}
+
+                    {Array.isArray(detail.feedback) && detail.feedback.length > 0 && (
+                        <RequestFeedback detail={detail} />
+                    )}
                 </div>
 
                 {/* FOOTER */}
-                <div className="flex justify-end border-t bg-white px-6 py-4">
+                <div className="flex shrink-0 justify-end border-t border-slate-200 bg-white px-5 py-4">
                     <button
+                        type="button"
                         onClick={() => setOpen(false)}
-                        className="rounded-md bg-gray-900 px-4 py-2 text-xs font-medium text-white transition hover:bg-black"
+                        className="rounded-xl bg-orange-500 px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600"
                     >
                         Đóng
                     </button>
                 </div>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }

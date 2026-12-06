@@ -11,10 +11,10 @@ import useAdminCustomer from './useAdminCustomer.js';
 export default function AdminCustomer() {
     const state = useAdminCustomer();
     return (
-        <div className="min-h-screen w-full min-w-0 max-w-full bg-slate-50 p-3 font-sans sm:p-5">
-            <CustomerHeader />
+        <div className="min-h-full w-full min-w-0 max-w-full bg-slate-50/80 p-4 sm:p-6 lg:p-8">
+            <CustomerHeader {...state} />
             <CustomerStats {...state} />
-            <section className="mt-5 min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <section className="mt-6 min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <CustomerToolbar {...state} />
                 <ErrorMessage {...state} />
                 <CustomerTable {...state} />

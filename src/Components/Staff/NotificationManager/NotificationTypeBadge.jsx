@@ -1,22 +1,17 @@
 import React from 'react';
 export default function NotificationTypeBadge({ t }) {
-    if (!t) {
-        return <span className="rounded bg-gray-200 px-2 py-0.5 text-xs text-gray-600">UNDEFINED</span>;
-    }
-
-    const typeStr = typeof t === 'object' ? t.type : t;
-
+    const type = typeof t === 'object' ? t?.type : t;
+    const colors = {
+        INFO: 'bg-blue-50 text-blue-700',
+        WARNING: 'bg-amber-50 text-amber-700',
+        ERROR: 'bg-red-50 text-red-700',
+        SUCCESS: 'bg-emerald-50 text-emerald-700',
+    };
     return (
         <span
-            className={`rounded px-2 py-0.5 text-xs ${
-                typeStr === 'INFO'
-                    ? 'bg-blue-100 text-blue-700'
-                    : typeStr === 'WARNING'
-                      ? 'bg-yellow-100 text-yellow-700'
-                      : 'bg-red-100 text-red-700'
-            } `}
+            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${colors[type] || 'bg-slate-100 text-slate-600'}`}
         >
-            {typeStr}
+            {type || 'Chưa xác định'}
         </span>
     );
 }

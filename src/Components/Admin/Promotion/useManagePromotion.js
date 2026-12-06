@@ -1,358 +1,158 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-import {
-    Gift,
-    CheckCircle2,
-    Clock,
-    PauseCircle,
-    CalendarX,
-    XCircle,
-} from 'lucide-react';
+import { Gift, CheckCircle2, Clock, PauseCircle, CalendarX, XCircle } from 'lucide-react';
 import { URL, API, errorText } from './promotionUtils';
-
 export default function useManagePromotion() {
     const { showToast } = useToast();
-
-    const [items, setItems] = useState([]);
-
-    const [page, setPage] = useState(1);
-    const [total, setTotal] = useState(0);
-    const [current, setCurrent] = useState(1);
-
-    const [revision, refresh] = useState(0);
-
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState('');
-
-    const [search, setSearch] = useState('');
-    const [filter, setFilter] = useState('ALL');
-
-    const [modal, setModal] = useState(null);
-    const [busy, setBusy] = useState(false);
-
-    const [options, setOptions] = useState([]);
-    const [statusLoading, setStatusLoading] = useState(true);
-    const [statusError, setStatusError] = useState('');
-
-    // ==========================================
-    // LẤY DANH SÁCH KHUYẾN MÃI
-    // ==========================================
-
+    const lock = useRef(false);
+    const [items, setItems] = useState([]),
+        [page, setPage] = useState(1),
+        [total, setTotal] = useState(0),
+        [current, setCurrent] = useState(1),
+        [revision, refresh] = useState(0),
+        [loading, setLoading] = useState(true),
+        [error, setError] = useState(''),
+        [search, setSearch] = useState(''),
+        [filter, setFilter] = useState('ALL'),
+        [modal, setModal] = useState(null),
+        [busy, setBusy] = useState(false),
+        [options, setOptions] = useState([]),
+        [statusLoading, setStatusLoading] = useState(true),
+        [statusError, setStatusError] = useState('');
     useEffect(() => {
-        const controller = new AbortController();
-
-        const loadData = async () => {
+        const c = new AbortController();
+        (async () => {
+            setLoading(true);
+            setError('');
             try {
-                setLoading(true);
-                setError('');
-
-                const res = await apiClient.get(URL, {
-                    params: {
-                        pageNo: page,
-                    },
-                    signal: controller.signal,
-                });
-
-                if (controller.signal.aborted) return;
-
-                const result = res.data;
-
-                setItems(
-                    Array.isArray(result?.data)
-                        ? result.data
-                        : []
-                );
-
-                const pages = Number(result?.total_page) || 0;
-
+                const { data: r } = await apiClient.get(URL, { params: { pageNo: page }, signal: c.signal });
+                if (c.signal.aborted) return;
+                const pages = Math.max(0, Number(r?.total_page) || 0);
+                setItems(Array.isArray(r?.data) ? r.data : []);
                 setTotal(pages);
-                setCurrent(
-                    Number(result?.current_page) || page
-                );
-
-                if (page > Math.max(1, pages)) {
-                    setPage(Math.max(1, pages));
+                setCurrent(Number(r?.current_page) || page);
+                if (page > Math.max(1, pages)) setPage(Math.max(1, pages));
+            } catch (e) {
+                if (!c.signal.aborted) {
+                    setItems([]);
+                    setError(errorText(e));
                 }
-            } catch (error) {
-                if (
-                    controller.signal.aborted ||
-                    error.code === 'ERR_CANCELED'
-                ) {
-                    return;
-                }
-
-                console.error('LOAD PROMOTION ERROR:', error);
-
-                setError(errorText(error));
-                setItems([]);
             } finally {
-                if (!controller.signal.aborted) {
-                    setLoading(false);
-                }
+                if (!c.signal.aborted) setLoading(false);
             }
-        };
-
-        loadData();
-
-        return () => controller.abort();
+        })();
+        return () => c.abort();
     }, [page, revision]);
-
-    // ==========================================
-    // LẤY DANH SÁCH TRẠNG THÁI KHUYẾN MÃI
-    // ==========================================
-
     useEffect(() => {
-        const controller = new AbortController();
-
-        const loadStatuses = async () => {
+        const c = new AbortController();
+        (async () => {
+            setStatusLoading(true);
+            setStatusError('');
             try {
-                setStatusLoading(true);
-                setStatusError('');
-
-                const res = await apiClient.get(API.status, {
-                    signal: controller.signal,
-                });
-
-                if (controller.signal.aborted) return;
-
-                const values = res.data?.data ?? res.data;
-
-                if (
-                    !Array.isArray(values) ||
-                    !values.every(
-                        (value) => typeof value === 'string'
-                    )
-                ) {
-                    throw new Error(
-                        'Danh sách trạng thái không hợp lệ'
-                    );
+                const r = await apiClient.get(API.status, { signal: c.signal });
+                if (c.signal.aborted) return;
+                const a = r.data?.data ?? r.data;
+                if (!Array.isArray(a) || !a.every((v) => typeof v === 'string'))
+                    throw Error('Danh sách trạng thái không hợp lệ');
+                setOptions([...new Set(a)]);
+            } catch (e) {
+                if (!c.signal.aborted) {
+                    setOptions([]);
+                    setStatusError(errorText(e));
                 }
-
-                setOptions([...new Set(values)]);
-            } catch (error) {
-                if (
-                    controller.signal.aborted ||
-                    error.code === 'ERR_CANCELED'
-                ) {
-                    return;
-                }
-
-                console.error('LOAD PROMOTION STATUS ERROR:', error);
-
-                setOptions([]);
-                setStatusError(errorText(error));
             } finally {
-                if (!controller.signal.aborted) {
-                    setStatusLoading(false);
-                }
+                if (!c.signal.aborted) setStatusLoading(false);
             }
-        };
-
-        loadStatuses();
-
-        return () => controller.abort();
+        })();
+        return () => c.abort();
     }, [revision]);
-
-    // ==========================================
-    // MỞ MODAL
-    // ==========================================
-
-    const open = (type, item) => {
-        setModal({
-            type,
-            item,
-        });
-    };
-
-    // ==========================================
-    // ĐÓNG MODAL
-    // ==========================================
-
+    const open = (type, item) => setModal({ type, item });
     const close = () => {
-        if (!busy) {
-            setModal(null);
-        }
+        if (!lock.current) setModal(null);
     };
-
-    // ==========================================
-    // THÊM / CẬP NHẬT / XÓA KHUYẾN MÃI
-    // ==========================================
-
     const mutate = async (payload) => {
-        if (busy || !modal) return;
-
+        if (lock.current || !modal) return;
+        lock.current = true;
+        setBusy(true);
         try {
-            setBusy(true);
-
-            switch (modal.type) {
-                case 'add':
-                    await apiClient.post(
-                        API.create,
-                        payload
-                    );
-                    break;
-
-                case 'edit':
-                    await apiClient.put(
-                        API.update,
-                        payload
-                    );
-                    break;
-
-                case 'delete':
-                    if (modal.item?.idPromotion == null) {
-                        throw new Error(
-                            'Không tìm thấy ID khuyến mãi!'
-                        );
-                    }
-
-                    await apiClient.delete(
-                        API.remove(modal.item.idPromotion)
-                    );
-                    break;
-
-                default:
-                    throw new Error(
-                        'Thao tác không hợp lệ!'
-                    );
-            }
-
-            const messages = {
-                add: 'Thêm khuyến mãi thành công!',
-                edit: 'Cập nhật khuyến mãi thành công!',
-                delete: 'Xóa khuyến mãi thành công!',
-            };
-
+            if (modal.type === 'add') await apiClient.post(API.create, payload);
+            else if (modal.type === 'edit') await apiClient.put(API.update, payload);
+            else if (modal.type === 'delete' && modal.item?.idPromotion != null)
+                await apiClient.delete(API.remove(modal.item.idPromotion));
+            else throw Error('Thao tác không hợp lệ');
             showToast(
-                messages[modal.type],
-                'success'
+                {
+                    add: 'Thêm khuyến mãi thành công!',
+                    edit: 'Cập nhật khuyến mãi thành công!',
+                    delete: 'Xóa khuyến mãi thành công!',
+                }[modal.type],
+                'success',
             );
-
             setModal(null);
-
-            // Tải lại danh sách khuyến mãi
-            refresh((previous) => previous + 1);
-        } catch (error) {
-            console.error('PROMOTION MUTATION ERROR:', error);
-
-            showToast(
-                errorText(error),
-                'error'
-            );
+            if (modal.type === 'delete' && items.length === 1 && page > 1) setPage(page - 1);
+            refresh((n) => n + 1);
+        } catch (e) {
+            showToast(errorText(e), 'error');
         } finally {
+            lock.current = false;
             setBusy(false);
         }
     };
-
-    // ==========================================
-    // TÌM KIẾM VÀ LỌC KHUYẾN MÃI
-    // ==========================================
-
     const keyword = search.trim().toLowerCase();
-
-    const filtered = items.filter((promotion) => {
-        const matchesSearch = [
-            promotion.name,
-            promotion.description,
-            promotion.idPromotion,
-        ].some((value) =>
-            String(value ?? '')
-                .toLowerCase()
-                .includes(keyword)
-        );
-
-        const matchesStatus =
-            filter === 'ALL' ||
-            promotion.promotionStatus === filter;
-
-        return matchesSearch && matchesStatus;
-    });
-
-    // ==========================================
-    // THỐNG KÊ KHUYẾN MÃI
-    // ==========================================
-
-    const countByStatus = (status) =>
-        items.filter(
-            (item) => item.promotionStatus === status
-        ).length;
-
+    const filtered = items.filter(
+        (p) =>
+            [p.name, p.description, p.idPromotion].some((v) =>
+                String(v ?? '')
+                    .toLowerCase()
+                    .includes(keyword),
+            ) &&
+            (filter === 'ALL' || p.promotionStatus === filter),
+    );
     const stats = [
-        {
-            label: 'Tổng khuyến mãi',
-            value: items.length,
-            icon: Gift,
-            color: 'bg-orange-50 text-orange-600',
-        },
-        {
-            label: 'Đang áp dụng',
-            value: countByStatus('ACTIVE'),
-            icon: CheckCircle2,
-            color: 'bg-emerald-50 text-emerald-600',
-        },
-        {
-            label: 'Sắp diễn ra',
-            value: countByStatus('DRAFT'),
-            icon: Clock,
-            color: 'bg-blue-50 text-blue-600',
-        },
-        {
-            label: 'Tạm dừng',
-            value: countByStatus('PAUSED'),
-            icon: PauseCircle,
-            color: 'bg-yellow-50 text-yellow-600',
-        },
-        {
-            label: 'Hết hạn',
-            value: countByStatus('EXPIRED'),
-            icon: CalendarX,
-            color: 'bg-slate-100 text-slate-600',
-        },
-        {
-            label: 'Đã hủy',
-            value: countByStatus('CANCELED'),
-            icon: XCircle,
-            color: 'bg-rose-50 text-rose-600',
-        },
-    ];
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+        ['Tổng trên trang', null, Gift, 'orange'],
+        ['Đang áp dụng', 'ACTIVE', CheckCircle2, 'emerald'],
+        ['Sắp diễn ra', 'DRAFT', Clock, 'blue'],
+        ['Tạm dừng', 'PAUSED', PauseCircle, 'amber'],
+        ['Hết hạn', 'EXPIRED', CalendarX, 'slate'],
+        ['Đã hủy', 'CANCELED', XCircle, 'red'],
+    ].map(([label, status, icon, color]) => ({
+        label,
+        icon,
+        color,
+        value:
+            loading || error
+                ? '—'
+                : status
+                  ? items.filter(
+                        (p) =>
+                            p.promotionStatus === status ||
+                            (status === 'CANCELED' && p.promotionStatus === 'CANCELLED'),
+                    ).length
+                  : items.length,
+    }));
     return {
         items,
-
         page,
         setPage,
         total,
         current,
-
         refresh,
-
         loading,
         error,
-
         search,
         setSearch,
-
         filter,
         setFilter,
-
         modal,
         busy,
-
         open,
         close,
         mutate,
-
         filtered,
-
         options,
         statusLoading,
         statusError,
-
         stats,
     };
 }

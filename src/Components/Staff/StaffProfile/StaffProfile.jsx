@@ -10,11 +10,11 @@ export default function StaffProfile() {
     const state = useStaffProfile();
     const { loading, error, load, profile, busy, editing, avatarFile } = state;
     return (
-        <main className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-6 p-1 sm:p-4">
+        <main className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-5 p-3 sm:p-5">
             <ProfileHeader {...state} />
-            {loading ? (
+            {loading && !profile ? (
                 <div className="flex min-h-64 items-center justify-center gap-3 rounded-2xl border bg-white text-slate-500">
-                    <Loader2 className="animate-spin text-orange-600" /> Đang tải hồ sơ...
+                    <Loader2 className="animate-spin text-orange-500" /> Đang tải hồ sơ...
                 </div>
             ) : error ? (
                 <div className="rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700">
@@ -28,10 +28,12 @@ export default function StaffProfile() {
                 </div>
             ) : (
                 profile && (
-                    <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[340px_minmax(0,1fr)]">
+                    <div className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
                         <ProfileCard {...state} />
-                        <ProfileForm {...state} />
-                        <StaffPassword profile={profile} disabled={busy || editing || !!avatarFile} />
+                        <div className="min-w-0 space-y-5">
+                            <ProfileForm {...state} />
+                            <StaffPassword profile={profile} disabled={busy || editing || !!avatarFile} />
+                        </div>
                     </div>
                 )
             )}

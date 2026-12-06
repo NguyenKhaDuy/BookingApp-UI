@@ -1,26 +1,43 @@
 import React from 'react';
-import { Edit3, Trash2 } from 'lucide-react';
-export default function LevelRow({ lv, handleEdit, setConfirmDeleteId }) {
+import { Layers, Edit3, Trash2 } from 'lucide-react';
+export default function LevelRow({ lv, handleEdit, setConfirmDeleteId, loading }) {
     return (
-        <tr key={lv.id_level} className="border-b transition hover:bg-gray-50">
-            <td className="px-6 py-3">{lv.id_level}</td>
-            <td className="px-6 py-3 font-medium">{lv.level}</td>
-            <td className="px-6 py-3">{lv.description}</td>
-            <td className="px-6 py-3">{lv.created_at}</td>
-            <td className="px-6 py-3">{lv.updated_at}</td>
-            <td className="flex items-center justify-center gap-3 px-6 py-3">
-                <button
-                    onClick={() => handleEdit(lv)}
-                    className="rounded-full p-1.5 text-orange-600 transition hover:bg-blue-50"
-                >
-                    <Edit3 className="h-4 w-4" />
-                </button>
-                <button
-                    onClick={() => setConfirmDeleteId(lv.id_level)}
-                    className="rounded bg-red-50 p-2 text-red-600 hover:bg-red-100"
-                >
-                    <Trash2 className="h-4 w-4" />
-                </button>
+        <tr className="transition hover:bg-slate-50">
+            <td className="max-w-[220px] break-all px-5 py-4 font-mono text-xs text-slate-500">{lv.id_level}</td>
+            <td className="px-5 py-4">
+                <div className="flex items-center gap-3">
+                    <span className="rounded-lg bg-orange-50 p-2 text-orange-600">
+                        <Layers size={18} />
+                    </span>
+                    <span className="font-semibold text-slate-800">{lv.level}</span>
+                </div>
+            </td>
+            <td className="max-w-xs whitespace-pre-wrap break-words px-5 py-4 text-slate-600">
+                {lv.description || 'Chưa có mô tả'}
+            </td>
+            <td className="px-5 py-4 text-slate-500">{lv.created_at || '—'}</td>
+            <td className="px-5 py-4 text-slate-500">{lv.updated_at || '—'}</td>
+            <td className="px-5 py-4">
+                <div className="flex justify-center gap-2">
+                    <button
+                        disabled={loading}
+                        title="Chỉnh sửa"
+                        aria-label="Chỉnh sửa"
+                        onClick={() => handleEdit(lv)}
+                        className="rounded-lg bg-orange-50 p-2 text-orange-600 hover:bg-orange-100 disabled:opacity-50"
+                    >
+                        <Edit3 size={17} />
+                    </button>
+                    <button
+                        disabled={loading}
+                        title="Xóa"
+                        aria-label="Xóa"
+                        onClick={() => setConfirmDeleteId(lv.id_level)}
+                        className="rounded-lg bg-red-50 p-2 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                    >
+                        <Trash2 size={17} />
+                    </button>
+                </div>
             </td>
         </tr>
     );

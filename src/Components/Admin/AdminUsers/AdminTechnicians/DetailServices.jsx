@@ -17,7 +17,7 @@ export default function DetailServices({ services }) {
                     ))}
                 </div>
             ) : (
-                <p className="text-sm text-gray-500">Chưa đăng ký dịch vụ</p>
+                <p className="text-sm text-slate-500">Chưa đăng ký dịch vụ</p>
             )}
         </Section>
     );

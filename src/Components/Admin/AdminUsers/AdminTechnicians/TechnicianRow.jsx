@@ -4,16 +4,16 @@ import AccountBadge from './AccountBadge.jsx';
 
 export default function TechnicianRow({ t, openDetail, openStatusModal, setTechnicianDelete, setShowDeleteModal }) {
     return (
-        <tr key={t.id_user} className="hover:bg-orange-50/30">
+        <tr key={t.id_user} className="transition-colors hover:bg-orange-50/40">
             <td className="p-3">
                 <div className="flex items-center gap-2">
                     <img
                         src={imageSrc(t.avatarBase64)}
                         onError={(e) => {
-                            if (e.currentTarget.src !== avatarDefault) e.currentTarget.src = avatarDefault;
+                            if (e.currentTarget.getAttribute('src') !== avatarDefault) e.currentTarget.src = avatarDefault;
                         }}
                         alt="Avatar"
-                        className="h-10 w-10 shrink-0 rounded-full object-cover"
+                        className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover"
                     />
                     <div className="min-w-0">
                         <p className="break-words font-semibold text-slate-800">{display(t.full_name)}</p>
@@ -49,7 +49,7 @@ export default function TechnicianRow({ t, openDetail, openStatusModal, setTechn
                         title="Xem chi tiết"
                         aria-label="Xem chi tiết"
                         onClick={() => openDetail(t)}
-                        className="rounded-lg bg-orange-50 p-1.5 text-orange-600 hover:bg-orange-100"
+                        className="rounded-lg bg-orange-50 p-2 text-orange-600 hover:bg-orange-100"
                     >
                         <Eye size={16} />
                     </button>
@@ -57,7 +57,7 @@ export default function TechnicianRow({ t, openDetail, openStatusModal, setTechn
                         title="Cập nhật trạng thái tài khoản"
                         aria-label="Cập nhật trạng thái tài khoản"
                         onClick={() => openStatusModal(t)}
-                        className="rounded-lg bg-blue-50 p-1.5 text-blue-600 hover:bg-blue-100"
+                        className="rounded-lg bg-blue-50 p-2 text-blue-600 hover:bg-blue-100"
                     >
                         <ShieldCheck size={16} />
                     </button>
@@ -68,7 +68,7 @@ export default function TechnicianRow({ t, openDetail, openStatusModal, setTechn
                             setTechnicianDelete(t);
                             setShowDeleteModal(true);
                         }}
-                        className="rounded-lg bg-red-50 p-1.5 text-red-600 hover:bg-red-100"
+                        className="rounded-lg bg-red-50 p-2 text-red-600 hover:bg-red-100"
                     >
                         <Trash2 size={16} />
                     </button>

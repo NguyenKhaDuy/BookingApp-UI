@@ -19,17 +19,10 @@ export default function useNotificationManager() {
     let storedUser = null;
 
     try {
-        storedUser = JSON.parse(
-            localStorage.getItem('user') || 'null'
-        );
+        storedUser = JSON.parse(localStorage.getItem('user') || 'null');
     } catch {}
 
-    const staffId =
-        user?.id_user ||
-        user?.idUser ||
-        storedUser?.id_user ||
-        storedUser?.idUser ||
-        '';
+    const staffId = user?.id_user || user?.idUser || storedUser?.id_user || storedUser?.idUser || '';
 
     const [detail, setDetail] = useState(null);
     const [data, setData] = useState([]);
@@ -45,30 +38,23 @@ export default function useNotificationManager() {
 
     const [types, setTypes] = useState([]);
 
+    const [sendForm, setSendForm] = useState({ ...EMPTY_FORM });
     const [form, setForm] = useState({
         ...EMPTY_FORM,
     });
 
-    // ==========================================
     // LẤY DANH SÁCH LOẠI THÔNG BÁO
-    // ==========================================
-
     const loadTypes = async (signal) => {
         try {
-            const res = await apiClient.get(
-                '/admin/notification-type/select/',
-                {
-                    signal,
-                }
-            );
+            const res = await apiClient.get('/admin/notification-type/select/', {
+                signal,
+            });
 
             if (signal?.aborted) return;
 
             const json = res.data;
 
-            setTypes(
-                Array.isArray(json?.data) ? json.data : []
-            );
+            setTypes(Array.isArray(json?.data) ? json.data : []);
         } catch (error) {
             if (signal?.aborted || error.code === 'ERR_CANCELED') {
                 return;
@@ -78,42 +64,27 @@ export default function useNotificationManager() {
         }
     };
 
-    // ==========================================
     // LẤY DANH SÁCH THÔNG BÁO
-    // ==========================================
-
     const loadData = async (pageIndex = 0, signal) => {
         try {
             setLoading(true);
 
-            const res = await apiClient.get(
-                '/admin/notifications/',
-                {
-                    params: {
-                        pageNo: pageIndex + 1,
-                    },
-                    signal,
-                }
-            );
+            const res = await apiClient.get('/admin/notifications/', {
+                params: {
+                    pageNo: pageIndex + 1,
+                },
+                signal,
+            });
 
             if (signal?.aborted) return;
 
             const json = res.data;
 
-            setData(
-                Array.isArray(json?.data) ? json.data : []
-            );
+            setData(Array.isArray(json?.data) ? json.data : []);
 
-            setTotalPages(
-                Math.max(1, Number(json?.total_page) || 1)
-            );
+            setTotalPages(Math.max(1, Number(json?.total_page) || 1));
 
-            setPage(
-                Math.max(
-                    0,
-                    (Number(json?.current_page) || pageIndex + 1) - 1
-                )
-            );
+            setPage(Math.max(0, (Number(json?.current_page) || pageIndex + 1) - 1));
         } catch (error) {
             if (signal?.aborted || error.code === 'ERR_CANCELED') {
                 return;
@@ -121,11 +92,7 @@ export default function useNotificationManager() {
 
             console.error('Fetch notification error:', error);
 
-            showToast(
-                error.response?.data?.message ||
-                    'Không thể tải danh sách thông báo!',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Không thể tải danh sách thông báo!', 'error');
         } finally {
             if (!signal?.aborted) {
                 setLoading(false);
@@ -133,10 +100,7 @@ export default function useNotificationManager() {
         }
     };
 
-    // ==========================================
     // KHỞI TẠO DỮ LIỆU
-    // ==========================================
-
     useEffect(() => {
         const controller = new AbortController();
 
@@ -146,12 +110,9 @@ export default function useNotificationManager() {
         return () => controller.abort();
     }, []);
 
-    // ==========================================
     // CHỌN THÔNG BÁO ĐỂ GỬI
-    // ==========================================
-
     const selectNotification = (item) => {
-        setForm({
+        setSendForm({
             id_notifi: item.id_notify,
             title: item.title,
             message: item.message,
@@ -167,10 +128,7 @@ export default function useNotificationManager() {
         });
     };
 
-    // ==========================================
     // MỞ MODAL THÊM THÔNG BÁO
-    // ==========================================
-
     const openAdd = () => {
         setEditing(null);
 
@@ -181,10 +139,7 @@ export default function useNotificationManager() {
         setModalOpen(true);
     };
 
-    // ==========================================
     // MỞ MODAL CẬP NHẬT THÔNG BÁO
-    // ==========================================
-
     const openEdit = async (item) => {
         if (types.length === 0) {
             await loadTypes();
@@ -204,18 +159,12 @@ export default function useNotificationManager() {
         setModalOpen(true);
     };
 
-    // ==========================================
     // MỞ MODAL XÁC NHẬN XÓA
-    // ==========================================
-
     const handleDelete = (id) => {
         setDeleteId(id);
     };
 
-    // ==========================================
     // XÁC NHẬN XÓA THÔNG BÁO
-    // ==========================================
-
     const confirmDelete = async () => {
         if (!deleteId || loadingDelete || loading) return;
 
@@ -223,30 +172,19 @@ export default function useNotificationManager() {
             setLoadingDelete(true);
             setLoading(true);
 
-            await apiClient.delete(
-                `/admin/notifications/id=${encodeURIComponent(deleteId)}`
-            );
+            await apiClient.delete(`/admin/notifications/id=${encodeURIComponent(deleteId)}`);
 
-            showToast(
-                'Xóa thành công!',
-                'success'
-            );
+            setSendForm((previous) => (previous.id_notifi === deleteId ? { ...EMPTY_FORM } : previous));
+            showToast('Xóa thành công!', 'success');
 
             // Quay về trang trước nếu xóa phần tử cuối cùng
-            const nextPage =
-                data.length === 1 && page > 0
-                    ? page - 1
-                    : page;
+            const nextPage = data.length === 1 && page > 0 ? page - 1 : page;
 
             await loadData(nextPage);
         } catch (error) {
             console.error('Delete notification error:', error);
 
-            showToast(
-                error.response?.data?.message ||
-                    'Xóa không thành công!',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Xóa không thành công!', 'error');
         } finally {
             setLoading(false);
             setLoadingDelete(false);
@@ -260,30 +198,17 @@ export default function useNotificationManager() {
         setDeleteId(null);
     };
 
-    // ==========================================
     // THÊM / CẬP NHẬT THÔNG BÁO
-    // ==========================================
-
     const handleSave = async () => {
         if (loading) return;
 
         if (!staffId) {
-            showToast(
-                'Không tìm thấy ID người đăng nhập.',
-                'error'
-            );
+            showToast('Không tìm thấy ID người đăng nhập.', 'error');
             return;
         }
 
-        if (
-            !form.title.trim() ||
-            !form.message.trim() ||
-            !form.id_type
-        ) {
-            showToast(
-                'Vui lòng nhập đầy đủ thông tin thông báo.',
-                'warning'
-            );
+        if (!form.title.trim() || !form.message.trim() || !form.id_type) {
+            showToast('Vui lòng nhập đầy đủ thông tin thông báo.', 'warning');
             return;
         }
 
@@ -299,48 +224,36 @@ export default function useNotificationManager() {
             setLoading(true);
 
             if (editing) {
-                await apiClient.put(
-                    '/admin/notification/',
-                    payload
-                );
+                await apiClient.put('/admin/notification/', payload);
             } else {
-                await apiClient.post(
-                    '/admin/notification/',
-                    payload
-                );
+                await apiClient.post('/admin/notification/', payload);
             }
 
+            if (editing)
+                setSendForm((previous) =>
+                    previous.id_notifi === editing.id_notify
+                        ? { ...previous, title: payload.title, message: payload.message, id_type: payload.id_type }
+                        : previous,
+                );
             setModalOpen(false);
             setEditing(null);
 
-            showToast(
-                editing
-                    ? 'Cập nhật thông báo thành công!'
-                    : 'Thêm thông báo thành công!',
-                'success'
-            );
+            showToast(editing ? 'Cập nhật thông báo thành công!' : 'Thêm thông báo thành công!', 'success');
 
             await loadData(page);
         } catch (error) {
             console.error('Save notification error:', error);
 
-            showToast(
-                error.response?.data?.message ||
-                    'Lưu không thành công!',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Lưu không thành công!', 'error');
         } finally {
             setLoading(false);
         }
     };
 
-    // ==========================================
     // GỬI THÔNG BÁO CHO TOÀN BỘ NGƯỜI DÙNG
-    // ==========================================
-
     const sendToAll = async () => {
         const payload = {
-            id_notification: form.id_notifi,
+            id_notification: sendForm.id_notifi,
             dateTime: null,
             emailUser: [],
         };
@@ -348,25 +261,15 @@ export default function useNotificationManager() {
         try {
             setLoading(true);
 
-            await apiClient.post(
-                '/admin/notification/send/all/',
-                payload
-            );
+            await apiClient.post('/admin/notification/send/all/', payload);
 
-            showToast(
-                'Đã gửi thông báo cho toàn bộ người dùng!',
-                'success'
-            );
+            showToast('Đã gửi thông báo cho toàn bộ người dùng!', 'success');
 
             return true;
         } catch (error) {
             console.error('Send notification error:', error);
 
-            showToast(
-                error.response?.data?.message ||
-                    'Gửi thông báo thất bại!',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Gửi thông báo thất bại!', 'error');
 
             return false;
         } finally {
@@ -374,39 +277,26 @@ export default function useNotificationManager() {
         }
     };
 
-    // ==========================================
     // GỬI THÔNG BÁO CHO NGƯỜI DÙNG CỤ THỂ
-    // ==========================================
-
     const sendToUser = async () => {
         const payload = {
-            id_notification: form.id_notifi,
+            id_notification: sendForm.id_notifi,
             dateTime: null,
-            emailUser: [form.userId.trim()],
+            emailUser: [sendForm.userId.trim()],
         };
 
         try {
             setLoading(true);
 
-            await apiClient.post(
-                '/admin/notification/send/user/',
-                payload
-            );
+            await apiClient.post('/admin/notification/send/user/', payload);
 
-            showToast(
-                `Đã gửi thông báo cho ${form.userId.trim()}!`,
-                'success'
-            );
+            showToast(`Đã gửi thông báo cho ${sendForm.userId.trim()}!`, 'success');
 
             return true;
         } catch (error) {
             console.error('Send notification error:', error);
 
-            showToast(
-                error.response?.data?.message ||
-                    'Gửi thông báo thất bại!',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Gửi thông báo thất bại!', 'error');
 
             return false;
         } finally {
@@ -414,43 +304,28 @@ export default function useNotificationManager() {
         }
     };
 
-    // ==========================================
     // XỬ LÝ GỬI THÔNG BÁO
-    // ==========================================
-
     const sendNotification = async () => {
         if (loading) return;
 
-        if (!form.title.trim() || !form.message.trim()) {
-            showToast(
-                'Vui lòng nhập tiêu đề và nội dung!',
-                'warning'
-            );
+        if (!sendForm.title.trim() || !sendForm.message.trim()) {
+            showToast('Vui lòng nhập tiêu đề và nội dung!', 'warning');
             return;
         }
 
-        if (!form.id_notifi) {
-            showToast(
-                'Vui lòng chọn thông báo cần gửi!',
-                'warning'
-            );
+        if (!sendForm.id_notifi) {
+            showToast('Vui lòng chọn thông báo cần gửi!', 'warning');
             return;
         }
 
-        if (
-            form.sendTo === 'USER' &&
-            !form.userId.trim()
-        ) {
-            showToast(
-                'Vui lòng nhập Email/UserId người nhận!',
-                'warning'
-            );
+        if (sendForm.sendTo === 'USER' && !sendForm.userId.trim()) {
+            showToast('Vui lòng nhập Email/UserId người nhận!', 'warning');
             return;
         }
 
         let success;
 
-        if (form.sendTo === 'ALL') {
+        if (sendForm.sendTo === 'ALL') {
             success = await sendToAll();
         } else {
             success = await sendToUser();
@@ -458,15 +333,11 @@ export default function useNotificationManager() {
 
         // Chỉ reset form khi gửi thành công
         if (success) {
-            setForm({
+            setSendForm({
                 ...EMPTY_FORM,
             });
         }
     };
-
-    // ==========================================
-    // RETURN
-    // ==========================================
 
     return {
         detail,
@@ -492,6 +363,9 @@ export default function useNotificationManager() {
         setForm,
 
         loadData,
+        loadTypes,
+        sendForm,
+        setSendForm,
         selectNotification,
 
         openAdd,

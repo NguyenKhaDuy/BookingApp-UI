@@ -45,7 +45,7 @@ export const formatStaffStatus = (item) =>
 
 export const getStaffStatusName = (staff, statuses) => {
     const id = getStaffStatusId(staff, statuses);
-    const item = statuses.find((item) => item.id_status === id);
+    const item = statuses.find((item) => String(item.id_status) === String(id));
     return item ? formatStaffStatus(item) : staff?.status_staff || 'Chưa xác định';
 };
 

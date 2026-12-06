@@ -10,11 +10,11 @@ export default function DetailSchedules({ schedules }) {
                     {schedules.map((s, i) => (
                         <div
                             key={s.idSchedule || i}
-                            className="flex justify-between gap-3 rounded-lg border p-3 text-sm"
+                            className="flex justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 text-sm"
                         >
                             <div>
                                 <div className="font-semibold">{display(s.date)}</div>
-                                <div className="mt-1 text-gray-500">
+                                <div className="mt-1 text-slate-500">
                                     {display(s.time_start)} – {display(s.time_end)}
                                 </div>
                             </div>
@@ -27,7 +27,7 @@ export default function DetailSchedules({ schedules }) {
                     ))}
                 </div>
             ) : (
-                <p className="text-sm text-gray-500">Chưa có lịch làm việc</p>
+                <p className="text-sm text-slate-500">Chưa có lịch làm việc</p>
             )}
         </Section>
     );

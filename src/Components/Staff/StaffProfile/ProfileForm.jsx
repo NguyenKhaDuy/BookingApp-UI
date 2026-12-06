@@ -15,14 +15,13 @@ export default function ProfileForm({ profile, editing, busy, setEditing, form, 
             />
         </label>
     );
-
     return (
-        <section className="min-w-0 self-start rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <section className="min-w-0 rounded-2xl border border-slate-200 bg-white shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-5">
                 <div className="flex items-center gap-3">
-                    <span className="rounded-xl bg-orange-50 p-3 text-orange-600">
+                    <div className="rounded-xl bg-orange-50 p-3 text-orange-500">
                         <UserRound size={22} />
-                    </span>
+                    </div>
                     <div>
                         <h2 className="font-bold text-slate-900">Hồ sơ cá nhân</h2>
                         <p className="text-xs text-slate-500">Thông tin liên hệ và cá nhân</p>
@@ -30,17 +29,16 @@ export default function ProfileForm({ profile, editing, busy, setEditing, form, 
                 </div>
                 {!editing && (
                     <button
-                        type="button"
                         disabled={busy}
                         onClick={() => setEditing(true)}
-                        className="flex items-center gap-2 rounded-xl bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-700 hover:bg-orange-100"
+                        className="flex items-center gap-2 rounded-xl bg-orange-50 px-4 py-2.5 text-sm font-semibold text-orange-600 hover:bg-orange-100"
                     >
                         <Pencil size={16} /> Chỉnh sửa
                     </button>
                 )}
             </div>
-            <form onSubmit={save} className="space-y-5 p-5 sm:p-6">
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+            <form onSubmit={save} className="space-y-5 p-5">
+                <div className="grid gap-5 md:grid-cols-2">
                     {field('full_name', 'Họ và tên')}
                     {field('phone_number', 'Số điện thoại', 'tel')}
                     <label className="flex min-w-0 flex-col gap-2">
@@ -64,18 +62,16 @@ export default function ProfileForm({ profile, editing, busy, setEditing, form, 
                             <option value="Nữ">Nữ</option>
                         </select>
                     </label>
-                    <div className="md:col-span-2">
-                        <label className="flex flex-col gap-2">
-                            <span className="text-sm font-semibold text-slate-700">Địa chỉ</span>
-                            <textarea
-                                rows={3}
-                                className={fieldClass}
-                                disabled={!editing || busy}
-                                value={form.address}
-                                onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
-                            />
-                        </label>
-                    </div>
+                    <label className="flex flex-col gap-2 md:col-span-2">
+                        <span className="text-sm font-semibold text-slate-700">Địa chỉ</span>
+                        <textarea
+                            rows={3}
+                            className={fieldClass}
+                            disabled={!editing || busy}
+                            value={form.address}
+                            onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+                        />
+                    </label>
                 </div>
                 {editing && (
                     <div className="flex flex-wrap justify-end gap-3 border-t border-slate-100 pt-5">
@@ -83,21 +79,21 @@ export default function ProfileForm({ profile, editing, busy, setEditing, form, 
                             type="button"
                             disabled={busy}
                             onClick={cancel}
-                            className="rounded-xl border border-slate-200 px-5 py-3 text-sm font-semibold text-slate-600"
+                            className="rounded-xl border px-5 py-3 text-sm font-semibold text-slate-600"
                         >
                             Hủy thay đổi
                         </button>
                         <button
                             type="submit"
                             disabled={busy}
-                            className="flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                            className="flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
                         >
                             {saving ? <Loader2 size={17} className="animate-spin" /> : <Save size={17} />} Lưu thay đổi
                         </button>
                     </div>
                 )}
             </form>
-            <div className="mx-5 mb-5 grid gap-3 rounded-xl bg-slate-50 p-4 sm:grid-cols-2">
+            <div className="mx-5 mb-5 grid gap-3 sm:grid-cols-2">
                 <Info icon={CalendarDays} label="Ngày tạo tài khoản" value={profile.createdAt || profile.created_at} />
                 <Info icon={RefreshCw} label="Cập nhật gần nhất" value={profile.updatedAt || profile.updated_at} />
             </div>

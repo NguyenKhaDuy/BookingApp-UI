@@ -12,20 +12,22 @@ import useAiAdmin from './useAiAdmin.js';
 export default function AiAdminPage() {
     const state = useAiAdmin();
     return (
-        <div style={styles.page}>
-            <AiHeader {...state} />
-            <AiStats {...state} />
-            <AiNotice {...state} />
-            <AiTabs {...state} />
-            {state.tab === 'test' ? (
-                <AiTestPanel {...state} />
-            ) : (
-                <>
-                    <AiToolbar {...state} />
-                    <AiList {...state} />
-                </>
-            )}
-            {state.form && <AiFormModal {...state} />}
+        <div className="min-h-screen bg-slate-50">
+            <div style={styles.page}>
+                <AiHeader {...state} />
+                <AiStats {...state} />
+                <AiNotice {...state} />
+                <AiTabs {...state} />
+                {state.tab === 'test' ? (
+                    <AiTestPanel {...state} />
+                ) : (
+                    <>
+                        <AiToolbar {...state} />
+                        <AiList {...state} />
+                    </>
+                )}
+                {state.form && <AiFormModal {...state} />}
+            </div>
         </div>
     );
 }

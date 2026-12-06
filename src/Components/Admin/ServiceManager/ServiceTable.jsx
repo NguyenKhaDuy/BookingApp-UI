@@ -1,34 +1,44 @@
 import React from 'react';
+import { Loader2, Inbox, AlertCircle } from 'lucide-react';
 import ServiceRow from './ServiceRow';
-export default function ServiceTable({ loading, services, page, openEdit, openDeleteConfirm }) {
+export default function ServiceTable(s) {
+    const { loading, error, filtered, loadData, page } = s;
     return (
-        <div className="overflow-x-auto rounded-lg border">
-            <table className="w-full text-left text-sm">
-                <thead className="bg-gray-50 text-gray-700">
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[680px] text-left text-sm">
+                <thead className="bg-slate-50 text-xs text-slate-500">
                     <tr>
-                        <th className="p-3">#</th>
-                        <th className="p-3">Ảnh</th>
-                        <th className="p-3">Tên dịch vụ</th>
-                        <th className="p-3">Ngày tạo</th>
-                        <th className="p-3 text-center">Thao tác</th>
+                        {['STT', 'Hình ảnh', 'Tên dịch vụ / ID', 'Ngày tạo', 'Thao tác'].map((x, i) => (
+                            <th key={x} className={`px-4 py-3 font-semibold ${i === 4 ? 'text-center' : ''}`}>
+                                {x}
+                            </th>
+                        ))}
                     </tr>
                 </thead>
-                <tbody>
-                    {loading ? (
+                <tbody className="divide-y divide-slate-100">
+                    {loading || error || !filtered.length ? (
                         <tr>
-                            <td colSpan={5} className="p-4 text-center">
-                                Đang tải...
-                            </td>
-                        </tr>
-                    ) : services.length === 0 ? (
-                        <tr>
-                            <td colSpan={5} className="p-4 text-center text-gray-500">
-                                Không có dữ liệu
+                            <td colSpan={5}>
+                                <div className="flex flex-col items-center gap-3 py-14 text-slate-500">
+                                    {loading ? (
+                                        <Loader2 className="animate-spin text-orange-500" />
+                                    ) : error ? (
+                                        <AlertCircle />
+                                    ) : (
+                                        <Inbox />
+                                    )}
+                                    {loading ? 'Đang tải dịch vụ...' : error || 'Không có dịch vụ phù hợp'}
+                                    {error && (
+                                        <button className="rounded-lg border px-4 py-2" onClick={() => loadData(page)}>
+                                            Thử lại
+                                        </button>
+                                    )}
+                                </div>
                             </td>
                         </tr>
                     ) : (
-                        services.map((item, index) => (
-                            <ServiceRow key={item.id_service} {...{ item, index, page, openEdit, openDeleteConfirm }} />
+                        filtered.map((item) => (
+                            <ServiceRow key={item.id_service} {...s} item={item} index={s.services.indexOf(item)} />
                         ))
                     )}
                 </tbody>

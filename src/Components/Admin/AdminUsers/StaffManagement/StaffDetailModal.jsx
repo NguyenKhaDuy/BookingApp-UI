@@ -63,7 +63,7 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
         },
         {
             label: 'Ngày vào làm',
-            value: staff.hiredAt,
+            value: staff.hiredAt || staff.hired_at,
         },
         {
             label: 'Trạng thái nhân viên',
@@ -87,7 +87,7 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
             onClose={onClose}
             maxWidth="max-w-3xl"
         >
-            <div className="min-h-0 overflow-y-auto overflow-x-hidden p-4">
+            <div className="min-h-0 overflow-y-auto overflow-x-hidden bg-slate-50 p-5">
                 <div className="mb-6 flex flex-col items-center gap-5 rounded-2xl border border-orange-100 bg-gradient-to-r from-orange-50 to-white p-6 sm:flex-row">
                     <Avatar staff={staff} size="lg" />
 
@@ -114,14 +114,14 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
                         return (
                             <div
                                 key={item.label}
-                                className="flex items-start gap-3 rounded-xl border border-slate-100 bg-slate-50 p-4"
+                                className="flex items-start gap-3 rounded-xl border border-slate-200 bg-white p-4"
                             >
                                 <Icon size={19} className="mt-1 shrink-0 text-slate-400" />
 
                                 <div className="min-w-0">
                                     <p className="text-xs text-slate-500">{item.label}</p>
 
-                                    <p className="mt-1 break-all text-sm font-semibold text-slate-800">
+                                    <p className="mt-1 break-words text-sm font-semibold text-slate-800">
                                         {item.value || 'Chưa cập nhật'}
                                     </p>
                                 </div>
@@ -137,10 +137,10 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
 
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {workInfo.map((item) => (
-                        <div key={item.label} className="rounded-xl border border-slate-100 bg-slate-50 p-4">
+                        <div key={item.label} className="rounded-xl border border-slate-200 bg-white p-4">
                             <p className="text-xs text-slate-500">{item.label}</p>
 
-                            <p className="mt-1 break-all text-sm font-semibold text-slate-800">
+                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">
                                 {item.value || 'Chưa cập nhật'}
                             </p>
                         </div>
@@ -151,7 +151,7 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
                     Quyền tài khoản ({roles.length})
                 </h3>
                 {roles.length === 0 ? (
-                    <p className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-sm text-slate-500">
+                    <p className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-500">
                         Không có thông tin quyền tài khoản.
                     </p>
                 ) : (
@@ -176,7 +176,7 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
                                     ].map((item) => (
                                         <div key={item.label} className="min-w-0">
                                             <p className="text-xs text-slate-500">{item.label}</p>
-                                            <p className="mt-1 break-all text-sm font-semibold text-slate-800">
+                                            <p className="mt-1 break-words text-sm font-semibold text-slate-800">
                                                 {item.value || 'Chưa cập nhật'}
                                             </p>
                                         </div>
@@ -188,7 +188,7 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
                 )}
             </div>
 
-            <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3">
+            <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4">
                 <button
                     onClick={onClose}
                     className="rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-sm font-semibold text-slate-600"
@@ -198,7 +198,7 @@ export default function StaffDetailModal({ staff, staffStatuses, onClose, onEdit
 
                 <button
                     onClick={() => onEdit(staff)}
-                    className="flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-700"
+                    className="flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600"
                 >
                     <Pencil size={16} />
                     Chỉnh sửa

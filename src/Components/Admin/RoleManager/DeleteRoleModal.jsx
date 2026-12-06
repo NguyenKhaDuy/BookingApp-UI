@@ -1,25 +1,35 @@
 import React from 'react';
-
-export default function DeleteRoleModal({ setConfirmOpen, deleteRole }) {
+import { Trash2, Loader2 } from 'lucide-react';
+import { RoleDialog } from './RoleFormModal';
+export default function DeleteRoleModal({ setConfirmOpen, deleteRole, deleteTarget, busy }) {
+    const close = () => setConfirmOpen(false);
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="animate-scaleIn w-[350px] rounded-xl bg-white p-6 shadow-xl">
-                <h3 className="text-xl font-semibold text-gray-800">Xác nhận xóa</h3>
-                <p className="mt-2 text-gray-600">
-                    Bạn có chắc chắn muốn xóa Role này không?
-                    <br />
-                    Hành động này <b>không thể hoàn tác</b>.
+        <RoleDialog title="Xác nhận xóa vai trò" close={close} busy={busy} danger>
+            <div className="space-y-4">
+                <div className="mx-auto w-fit rounded-full bg-red-50 p-4 text-red-600">
+                    <Trash2 size={30} />
+                </div>
+                <p className="text-center text-sm text-slate-700">
+                    Bạn có chắc muốn xóa vai trò{' '}
+                    <strong className="break-all">{deleteTarget?.role_name || 'này'}</strong>?
                 </p>
-
-                <div className="mt-5 flex justify-end gap-2">
-                    <button onClick={() => setConfirmOpen(false)} className="rounded-lg border px-4 py-2 text-gray-700">
+                <p className="rounded-xl bg-red-50 p-3 text-center text-xs text-red-700">
+                    Thao tác không thể hoàn tác và có thể ảnh hưởng đến tài khoản đang sử dụng vai trò này.
+                </p>
+                <div className="flex justify-end gap-2 border-t pt-4">
+                    <button disabled={busy} onClick={close} className="rounded-xl border px-4 py-2.5 text-sm">
                         Hủy
                     </button>
-                    <button onClick={deleteRole} className="rounded-lg bg-red-600 px-4 py-2 text-white">
-                        Xóa
+                    <button
+                        disabled={busy}
+                        onClick={deleteRole}
+                        className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50"
+                    >
+                        {busy && <Loader2 size={16} className="animate-spin" />}
+                        {busy ? 'Đang xóa...' : 'Xác nhận xóa'}
                     </button>
                 </div>
             </div>
-        </div>
+        </RoleDialog>
     );
 }

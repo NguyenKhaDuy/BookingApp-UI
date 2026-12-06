@@ -1,21 +1,48 @@
 import React from 'react';
-import { Edit3, Trash2 } from 'lucide-react';
-export default function NotificationTypeRow({ item, openEdit, setConfirmDelete }) {
+import { Edit3, Trash2, Bell } from 'lucide-react';
+export default function NotificationTypeRow({ item, openEdit, setConfirmDelete, loading }) {
+    const color =
+        {
+            INFO: 'bg-blue-50 text-blue-700',
+            WARNING: 'bg-amber-50 text-amber-700',
+            ERROR: 'bg-red-50 text-red-700',
+            SUCCESS: 'bg-emerald-50 text-emerald-700',
+        }[String(item.type).toUpperCase()] || 'bg-slate-100 text-slate-700';
     return (
-        <tr key={item.id} className="border-t transition hover:bg-gray-50">
-            <td className="p-3 font-medium">{item.type}</td>
-            <td className="max-w-[260px] overflow-hidden text-ellipsis whitespace-nowrap p-3">{item.description}</td>
-            <td className="p-3">{item.created_at || '---'}</td>
-            <td className="flex justify-center gap-2 p-3">
-                <button onClick={() => openEdit(item)} className="rounded-md p-2 text-orange-600 hover:bg-orange-50">
-                    <Edit3 size={18} />
-                </button>
-                <button
-                    onClick={() => setConfirmDelete({ open: true, id: item.id })}
-                    className="rounded-md p-2 text-red-500 hover:bg-red-50"
+        <tr className="border-t border-slate-100 hover:bg-slate-50">
+            <td className="px-5 py-4">
+                <span
+                    className={`inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold ${color}`}
                 >
-                    <Trash2 size={18} />
-                </button>
+                    <Bell size={14} />
+                    {item.type || '—'}
+                </span>
+            </td>
+            <td className="max-w-md whitespace-pre-wrap break-words px-5 py-4 text-slate-600">
+                {item.description || '—'}
+            </td>
+            <td className="whitespace-nowrap px-5 py-4 text-slate-500">{item.created_at || '—'}</td>
+            <td className="px-5 py-4">
+                <div className="flex justify-center gap-2">
+                    <button
+                        disabled={loading}
+                        aria-label="Chỉnh sửa"
+                        title="Chỉnh sửa"
+                        onClick={() => openEdit(item)}
+                        className="rounded-lg bg-blue-50 p-2.5 text-blue-600 hover:bg-blue-100 disabled:opacity-50"
+                    >
+                        <Edit3 size={17} />
+                    </button>
+                    <button
+                        disabled={loading}
+                        aria-label="Xóa"
+                        title="Xóa"
+                        onClick={() => setConfirmDelete({ open: true, id: item.id })}
+                        className="rounded-lg bg-red-50 p-2.5 text-red-600 hover:bg-red-100 disabled:opacity-50"
+                    >
+                        <Trash2 size={17} />
+                    </button>
+                </div>
             </td>
         </tr>
     );

@@ -1,11 +1,7 @@
 import { useEffect, useState } from 'react';
 import apiClient from '../../../../utils/apiClient';
 
-import {
-    REQUIRED_STATUSES,
-    normalizeStatus,
-    getResponseData,
-} from './statisticUtils.js';
+import { REQUIRED_STATUSES, normalizeStatus, getResponseData } from './statisticUtils.js';
 
 export default function useMonthlyOrderStatistic() {
     const [tab, setTab] = useState('MONTH');
@@ -19,22 +15,21 @@ export default function useMonthlyOrderStatistic() {
 
     const [loadingStatus, setLoadingStatus] = useState(true);
     const [loading, setLoading] = useState(false);
+    const [statusError, setStatusError] = useState('');
+    const [dataError, setDataError] = useState('');
+    const [attempt, setAttempt] = useState(0);
+    const retry = () => setAttempt((v) => v + 1);
 
-    const years = Array.from(
-        { length: 6 },
-        (_, i) => new Date().getFullYear() - i
-    );
+    const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i);
 
-    // ==========================================
     // LẤY DANH SÁCH TRẠNG THÁI
-    // ==========================================
-
     useEffect(() => {
         const controller = new AbortController();
 
         const fetchStatuses = async () => {
             try {
                 setLoadingStatus(true);
+                setStatusError('');
 
                 const res = await apiClient.get('/status/', {
                     signal: controller.signal,
@@ -44,6 +39,7 @@ export default function useMonthlyOrderStatistic() {
 
                 const statuses = getResponseData(res);
 
+                if (!Array.isArray(statuses)) throw new Error('Danh sách trạng thái không hợp lệ');
                 const requiredStatuses = statuses.filter((item) => {
                     const name = normalizeStatus(item.nameStatus);
 
@@ -54,30 +50,24 @@ export default function useMonthlyOrderStatistic() {
 
                 // Mặc định chọn COMPLETED
                 const defaultStatus =
-                    requiredStatuses.find(
-                        (item) =>
-                            normalizeStatus(item.nameStatus) === 'COMPLETED'
-                    ) || requiredStatuses[0];
+                    requiredStatuses.find((item) => normalizeStatus(item.nameStatus) === 'COMPLETED') ||
+                    requiredStatuses[0];
 
                 if (defaultStatus) {
                     setStatusId(defaultStatus.id_status);
                 } else {
                     setStatusId('');
 
-                    console.warn(
-                        'Không tìm thấy trạng thái thống kê cần thiết:',
-                        statuses
-                    );
+                    console.warn('Không tìm thấy trạng thái thống kê cần thiết:', statuses);
                 }
             } catch (error) {
                 if (controller.signal.aborted) return;
 
-                console.error(
-                    'Lỗi lấy danh sách trạng thái:',
-                    error
-                );
+                console.error('Lỗi lấy danh sách trạng thái:', error);
 
                 setStatusList([]);
+                setStatusId('');
+                setStatusError(error.response?.data?.message || error.message || 'Không tải được trạng thái');
             } finally {
                 if (!controller.signal.aborted) {
                     setLoadingStatus(false);
@@ -88,25 +78,26 @@ export default function useMonthlyOrderStatistic() {
         fetchStatuses();
 
         return () => controller.abort();
-    }, []);
+    }, [attempt]);
 
-    // ==========================================
     // THỐNG KÊ ĐƠN HÀNG
-    // ==========================================
-
     useEffect(() => {
-        if (!statusId || loadingStatus) return;
+        if (!statusId || loadingStatus) {
+            setLoading(false);
+            return;
+        }
 
         const controller = new AbortController();
 
         const fetchData = async () => {
             setLoading(true);
+            setDataError('');
+            setDataMonth([]);
+            setDataService([]);
 
             try {
                 const endpoint =
-                    tab === 'MONTH'
-                        ? '/admin/statistic/monthlyOrder/'
-                        : '/admin/statistic/monthlyOrderOfService/';
+                    tab === 'MONTH' ? '/admin/statistic/monthlyOrder/' : '/admin/statistic/monthlyOrderOfService/';
 
                 const res = await apiClient.get(endpoint, {
                     params: {
@@ -119,6 +110,7 @@ export default function useMonthlyOrderStatistic() {
                 if (controller.signal.aborted) return;
 
                 const data = getResponseData(res);
+                if (!Array.isArray(data)) throw new Error('Dữ liệu thống kê không hợp lệ');
 
                 if (tab === 'MONTH') {
                     setDataMonth(data);
@@ -129,6 +121,7 @@ export default function useMonthlyOrderStatistic() {
                 if (controller.signal.aborted) return;
 
                 console.error('Lỗi thống kê đơn hàng:', error);
+                setDataError(error.response?.data?.message || error.message || 'Không tải được thống kê');
 
                 if (tab === 'MONTH') {
                     setDataMonth([]);
@@ -145,14 +138,9 @@ export default function useMonthlyOrderStatistic() {
         fetchData();
 
         return () => controller.abort();
-    }, [tab, year, statusId, loadingStatus]);
+    }, [tab, year, statusId, loadingStatus, attempt]);
 
-    // ==========================================
-    // DỮ LIỆU THEO TAB HIỆN TẠI
-    // ==========================================
-
-    const currentData =
-        tab === 'MONTH' ? dataMonth : dataService;
+    const currentData = tab === 'MONTH' ? dataMonth : dataService;
 
     return {
         tab,
@@ -169,6 +157,8 @@ export default function useMonthlyOrderStatistic() {
         loadingStatus,
         loading,
 
+        error: statusError || dataError,
+        retry,
         currentData,
         dataMonth,
         dataService,

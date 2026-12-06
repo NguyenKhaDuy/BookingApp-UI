@@ -1,16 +1,17 @@
 import React from 'react';
-const getStatusStyle = (status) => {
-    switch (status) {
-        case 'VALID':
-            return 'text-green-600 bg-green-100';
-        case 'USED':
-            return 'text-blue-600 bg-blue-100';
-        case 'EXPIRED':
-            return 'text-red-600 bg-red-100';
-        default:
-            return 'text-gray-600 bg-gray-100';
-    }
-};
 export default function OtpStatusBadge({ status }) {
-    return <span className={`rounded-md px-2 py-1 text-xs ${getStatusStyle(status)}`}>{status}</span>;
+    const [label, style] = {
+        VALID: ['Còn hiệu lực', 'bg-emerald-50 text-emerald-700'],
+        USED: ['Đã sử dụng', 'bg-blue-50 text-blue-700'],
+        EXPIRED: ['Hết hạn', 'bg-red-50 text-red-700'],
+    }[status] || [status || 'Không xác định', 'bg-slate-100 text-slate-600'];
+    return (
+        <span
+            title={status}
+            className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${style}`}
+        >
+            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+            {label}
+        </span>
+    );
 }

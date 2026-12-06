@@ -228,7 +228,7 @@ export default function StaffFormModal({ mode, staff, statuses, staffStatuses, o
             busy={submitting}
         >
             <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
-                <div className="min-h-0 overflow-y-auto overflow-x-hidden px-4 py-4">
+                <div className="min-h-0 overflow-y-auto overflow-x-hidden bg-slate-50/50 px-5 py-5">
                     {!editing && (
                         <div className="mb-4 flex items-start gap-3 rounded-xl border border-blue-100 bg-blue-50 p-4">
                             <ShieldCheck size={22} className="shrink-0 text-blue-600" />
@@ -247,13 +247,13 @@ export default function StaffFormModal({ mode, staff, statuses, staffStatuses, o
                         <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">{errors.idStaff}</div>
                     )}
 
-                    <div className="mb-3 flex items-center gap-2">
+                    <div className="mb-4 flex items-center gap-2">
                         <UserRound size={19} className="text-orange-500" />
 
                         <h3 className="font-bold text-slate-800">Thông tin cá nhân</h3>
                     </div>
 
-                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
                         <FormField
                             {...commonProps}
                             label="Họ và tên"
@@ -334,15 +334,15 @@ export default function StaffFormModal({ mode, staff, statuses, staffStatuses, o
                         />
                     </div>
 
-                    <div className="my-4 border-t border-slate-100" />
+                    <div className="my-6 border-t border-slate-100" />
 
-                    <div className="mb-3 flex items-center gap-2">
+                    <div className="mb-4 flex items-center gap-2">
                         <BriefcaseBusiness size={19} className="text-orange-500" />
 
                         <h3 className="font-bold text-slate-800">Thông tin công việc</h3>
                     </div>
 
-                    <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="grid min-w-0 grid-cols-1 gap-4 rounded-2xl border border-slate-200 bg-white p-4 sm:grid-cols-2">
                         <FormField
                             {...commonProps}
                             label="Chức vụ"
@@ -429,7 +429,7 @@ export default function StaffFormModal({ mode, staff, statuses, staffStatuses, o
                     </div>
                 </div>
 
-                <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-4 py-3">
+                <div className="flex justify-end gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4">
                     <button
                         type="button"
                         onClick={onClose}
@@ -442,7 +442,7 @@ export default function StaffFormModal({ mode, staff, statuses, staffStatuses, o
                     <button
                         type="submit"
                         disabled={submitting || loadingRoles || !roles.length}
-                        className="flex items-center gap-2 rounded-xl bg-orange-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-700 disabled:opacity-60"
+                        className="flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-600 disabled:opacity-60"
                     >
                         {submitting ? (
                             <Loader2 size={17} className="animate-spin" />

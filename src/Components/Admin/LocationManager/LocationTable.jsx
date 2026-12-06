@@ -1,48 +1,64 @@
 import React from 'react';
-import { Edit3, Trash2 } from 'lucide-react';
-
-export default function LocationTable({ loading, filtered, openModal, handleDelete }) {
+import { Edit3, Trash2, MapPin, Inbox, Loader2 } from 'lucide-react';
+export default function LocationTable({ loading, filtered, openModal, handleDelete, error, loadData, page }) {
     return (
-        <div className="overflow-hidden rounded-lg bg-white shadow">
-            <table className="w-full text-sm">
-                <thead className="bg-gray-100 text-gray-700">
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[650px] text-left text-sm">
+                <thead className="border-y bg-slate-50 text-xs uppercase text-slate-500">
                     <tr>
-                        <th className="px-4 py-2 text-left">Quận/Huyện</th>
-                        <th className="px-4 py-2 text-left">Phường/Xã</th>
-                        <th className="px-4 py-2 text-left">Tỉnh/TP</th>
-                        <th className="px-4 py-2 text-center">Hành động</th>
+                        {['Quận/Huyện', 'Phường/Xã', 'Tỉnh/TP', 'Thao tác'].map((x) => (
+                            <th key={x} className="px-5 py-4 last:text-center">
+                                {x}
+                            </th>
+                        ))}
                     </tr>
                 </thead>
                 <tbody>
-                    {!loading && filtered.length > 0 ? (
+                    {loading || error || !filtered.length ? (
+                        <tr>
+                            <td colSpan={4} className="py-12 text-center text-slate-500">
+                                <div className="flex flex-col items-center gap-3">
+                                    {loading ? <Loader2 className="animate-spin text-orange-500" /> : <Inbox />}
+                                    {loading ? 'Đang tải...' : error || 'Không có vị trí phù hợp'}
+                                    {error && !loading && (
+                                        <button onClick={() => loadData(page)} className="text-orange-600">
+                                            Thử lại
+                                        </button>
+                                    )}
+                                </div>
+                            </td>
+                        </tr>
+                    ) : (
                         filtered.map((x) => (
-                            <tr key={x.id_location} className="border-t hover:bg-gray-50">
-                                <td className="px-4 py-2">{x.district}</td>
-                                <td className="px-4 py-2">{x.ward}</td>
-                                <td className="px-4 py-2">{x.conscious}</td>
-                                <td className="flex justify-center gap-2 p-3">
-                                    <button
-                                        onClick={() => openModal(x)}
-                                        className="rounded-md p-2 text-orange-600 hover:bg-orange-50"
-                                    >
-                                        <Edit3 size={18} />
-                                    </button>
-
-                                    <button
-                                        onClick={() => handleDelete(x.id_location)}
-                                        className="rounded-md p-2 text-red-500 hover:bg-red-50"
-                                    >
-                                        <Trash2 size={18} />
-                                    </button>
+                            <tr key={x.id_location} className="border-b border-slate-100 hover:bg-slate-50">
+                                <td className="px-5 py-4">{x.district || '—'}</td>
+                                <td className="px-5 py-4 font-semibold text-slate-800">{x.ward || '—'}</td>
+                                <td className="px-5 py-4">
+                                    <span className="inline-flex items-center gap-2">
+                                        <MapPin size={16} className="text-orange-500" />
+                                        {x.conscious || '—'}
+                                    </span>
+                                </td>
+                                <td className="px-5 py-4">
+                                    <div className="flex justify-center gap-2">
+                                        <button
+                                            aria-label="Chỉnh sửa"
+                                            onClick={() => openModal(x)}
+                                            className="rounded-lg bg-orange-50 p-2 text-orange-600 hover:bg-orange-100"
+                                        >
+                                            <Edit3 size={17} />
+                                        </button>
+                                        <button
+                                            aria-label="Xóa"
+                                            onClick={() => handleDelete(x.id_location)}
+                                            className="rounded-lg bg-red-50 p-2 text-red-600 hover:bg-red-100"
+                                        >
+                                            <Trash2 size={17} />
+                                        </button>
+                                    </div>
                                 </td>
                             </tr>
                         ))
-                    ) : (
-                        <tr>
-                            <td colSpan={4} className="py-4 text-center text-gray-500">
-                                {loading ? 'Đang tải...' : 'Không có dữ liệu'}
-                            </td>
-                        </tr>
                     )}
                 </tbody>
             </table>

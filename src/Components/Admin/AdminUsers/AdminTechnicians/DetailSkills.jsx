@@ -14,7 +14,7 @@ export default function DetailSkills({ skills }) {
                     ))}
                 </div>
             ) : (
-                <p className="text-sm text-gray-500">Chưa có kỹ năng</p>
+                <p className="text-sm text-slate-500">Chưa có kỹ năng</p>
             )}
         </Section>
     );

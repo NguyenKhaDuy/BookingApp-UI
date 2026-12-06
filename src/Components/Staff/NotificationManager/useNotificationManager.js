@@ -1,92 +1,156 @@
-import { useEffect, useState, useContext } from 'react';
-import apiClient from '../../../utils/apiClient';
-import { useToast } from '../../../Context/ToastContext';
+import { useEffect, useState, useContext, useRef } from 'react';
 import { UserContext } from '../../../Context/UserContext';
+import { useToast } from '../../../Context/ToastContext';
+import apiClient from '../../../utils/apiClient';
+
+const EMPTY_FORM = {
+    id_notifi: '',
+    title: '',
+    message: '',
+    id_type: '',
+    sendTo: 'ALL',
+    userId: '',
+};
+
 export default function useNotificationManager() {
     const { user } = useContext(UserContext);
+    const { showToast } = useToast();
+
     let storedUser = null;
+
     try {
         storedUser = JSON.parse(localStorage.getItem('user') || 'null');
     } catch {}
+
     const staffId = user?.id_user || user?.idUser || storedUser?.id_user || storedUser?.idUser || '';
+
     const [detail, setDetail] = useState(null);
     const [data, setData] = useState([]);
     const [modalOpen, setModalOpen] = useState(false);
     const [editing, setEditing] = useState(null);
+
     const [page, setPage] = useState(0);
     const [totalPages, setTotalPages] = useState(1);
     const [loading, setLoading] = useState(false);
-    const { showToast } = useToast();
+
+    const pending = useRef(false);
 
     const [types, setTypes] = useState([]);
 
+    const [sendForm, setSendForm] = useState({ ...EMPTY_FORM });
     const [form, setForm] = useState({
-        title: '',
-        message: '',
-        id_type: '',
-        sendTo: 'ALL',
-        userId: '',
+        ...EMPTY_FORM,
     });
 
-    const loadTypes = async () => {
+    // LẤY DANH SÁCH LOẠI THÔNG BÁO
+    const loadTypes = async (signal) => {
         try {
-            const res = await apiClient.get(`/admin/notification-type/select/`);
+            const res = await apiClient.get('/admin/notification-type/select/', {
+                signal,
+            });
+
+            if (signal?.aborted) return;
+
             const json = res.data;
-            setTypes(json.data || []);
-        } catch (err) {
-            console.error('Load type error:', err);
+
+            setTypes(Array.isArray(json?.data) ? json.data : []);
+        } catch (error) {
+            if (signal?.aborted || error.code === 'ERR_CANCELED') {
+                return;
+            }
+
+            console.error('Load type error:', error);
         }
     };
 
-    const loadData = async (pageIndex = 0) => {
+    // LẤY DANH SÁCH THÔNG BÁO
+    const loadData = async (pageIndex = 0, signal) => {
         try {
             setLoading(true);
-            const res = await apiClient.get(`/admin/notifications/?pageNo=${pageIndex + 1}`);
+
+            const res = await apiClient.get('/admin/notifications/', {
+                params: {
+                    pageNo: pageIndex + 1,
+                },
+                signal,
+            });
+
+            if (signal?.aborted) return;
 
             const json = res.data;
 
-            setData(json.data || []);
-            setTotalPages(json.total_page || 1);
-            setPage((json.current_page || 1) - 1);
-        } catch (err) {
-            console.error('Fetch error:', err);
+            setData(Array.isArray(json?.data) ? json.data : []);
+
+            setTotalPages(Math.max(1, Number(json?.total_page) || 1));
+
+            setPage(Math.max(0, (Number(json?.current_page) || pageIndex + 1) - 1));
+        } catch (error) {
+            if (signal?.aborted || error.code === 'ERR_CANCELED') {
+                return;
+            }
+
+            console.error('Fetch notification error:', error);
+
+            showToast(error.response?.data?.message || 'Không thể tải danh sách thông báo!', 'error');
         } finally {
-            setLoading(false);
+            if (!signal?.aborted) {
+                setLoading(false);
+            }
         }
     };
 
+    // KHỞI TẠO DỮ LIỆU
     useEffect(() => {
-        loadData(0);
-        loadTypes();
+        const controller = new AbortController();
+
+        loadData(0, controller.signal);
+        loadTypes(controller.signal);
+
+        return () => controller.abort();
     }, []);
 
+    // CHỌN THÔNG BÁO ĐỂ GỬI
     const selectNotification = (item) => {
-        setForm({
+        setSendForm({
             id_notifi: item.id_notify,
-            title: item.title,
-            message: item.message,
+            title: item.title ?? '',
+            message: item.message ?? '',
             type: item.type,
             id_type: item.id_type || '',
             sendTo: 'ALL',
             userId: '',
         });
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+
+        window.scrollTo({
+            top: 0,
+            behavior: 'smooth',
+        });
     };
 
+    // MỞ MODAL THÊM THÔNG BÁO
     const openAdd = () => {
         setEditing(null);
-        setForm({ title: '', message: '', id_type: '', sendTo: 'ALL', userId: '' });
+
+        setForm({
+            ...EMPTY_FORM,
+        });
+
         setModalOpen(true);
     };
 
+    // MỞ MODAL CẬP NHẬT THÔNG BÁO
     const openEdit = async (item) => {
-        if (types.length === 0) await loadTypes();
+        if (types.length === 0) {
+            await loadTypes();
+        }
+
         setEditing(item);
 
         setForm({
-            title: item.title,
-            message: item.message,
-            id_type: item.id_type,
+            id_notifi: item.id_notify,
+            title: item.title ?? '',
+            message: item.message ?? '',
+            id_type: item.id_type ?? '',
             sendTo: 'ALL',
             userId: '',
         });
@@ -94,124 +158,184 @@ export default function useNotificationManager() {
         setModalOpen(true);
     };
 
+    // THÊM / CẬP NHẬT THÔNG BÁO
     const handleSave = async () => {
-        if (!staffId) {
-            showToast('Không tìm thấy ID người đăng nhập. Vui lòng đăng nhập lại.', 'error');
-            return;
-        }
-        if (!form.title.trim() || !form.message.trim() || !form.id_type) {
-            showToast('Vui lòng nhập đầy đủ thông tin!', 'warning');
-            return;
-        }
-        const method = editing ? 'PUT' : 'POST';
+        if (loading || pending.current) return;
 
-        const body = {
+        if (!staffId) {
+            showToast('Không tìm thấy ID người đăng nhập.', 'error');
+            return;
+        }
+
+        if (!form.title.trim() || !form.message.trim() || !form.id_type) {
+            showToast('Vui lòng nhập đầy đủ thông tin thông báo.', 'warning');
+            return;
+        }
+
+        const payload = {
             id_notify: editing?.id_notify || null,
-            title: form.title,
-            message: form.message,
+            title: form.title.trim(),
+            message: form.message.trim(),
             id_type: String(form.id_type),
             idStaff: String(staffId),
         };
 
+        pending.current = true;
         try {
             setLoading(true);
-            const res = await apiClient[method.toLowerCase()]('/admin/notification/', body);
 
-            const json = res.data;
+            if (editing) {
+                await apiClient.put('/admin/notification/', payload);
+            } else {
+                await apiClient.post('/admin/notification/', payload);
+            }
 
-            await loadData(page);
+            if (editing)
+                setSendForm((previous) =>
+                    previous.id_notifi === editing.id_notify
+                        ? { ...previous, title: payload.title, message: payload.message, id_type: payload.id_type }
+                        : previous,
+                );
             setModalOpen(false);
             setEditing(null);
-            showToast('Lưu thành công!', 'success');
-        } catch (err) {
-            showToast(err.response?.data?.message || err.message || 'Lưu không thành công!', 'error');
+
+            showToast(editing ? 'Cập nhật thông báo thành công!' : 'Thêm thông báo thành công!', 'success');
+
+            await loadData(page);
+        } catch (error) {
+            console.error('Save notification error:', error);
+
+            showToast(error.response?.data?.message || 'Lưu không thành công!', 'error');
         } finally {
+            pending.current = false;
             setLoading(false);
         }
     };
 
+    // GỬI THÔNG BÁO CHO TOÀN BỘ NGƯỜI DÙNG
     const sendToAll = async () => {
-        const body = {
-            id_notification: form.id_notifi,
+        const payload = {
+            id_notification: sendForm.id_notifi,
             dateTime: null,
             emailUser: [],
         };
 
         try {
             setLoading(true);
-            const res = await apiClient.post('/admin/notification/send/all/', body);
 
-            const json = res.data;
+            await apiClient.post('/admin/notification/send/all/', payload);
 
             showToast('Đã gửi thông báo cho toàn bộ người dùng!', 'success');
+
             return true;
-        } catch (err) {
-            console.error(err);
-            showToast(err.response?.data?.message || 'Gửi thông báo thất bại!', 'error');
+        } catch (error) {
+            console.error('Send notification error:', error);
+
+            showToast(error.response?.data?.message || 'Gửi thông báo thất bại!', 'error');
+
             return false;
         } finally {
             setLoading(false);
         }
     };
 
+    // GỬI THÔNG BÁO CHO NGƯỜI DÙNG CỤ THỂ
     const sendToUser = async () => {
-        const body = {
-            id_notification: form.id_notifi,
+        const payload = {
+            id_notification: sendForm.id_notifi,
             dateTime: null,
-            emailUser: [form.userId],
+            emailUser: [sendForm.userId.trim()],
         };
 
         try {
             setLoading(true);
-            const res = await apiClient.post('/admin/notification/send/user/', body);
 
-            const json = res.data;
+            await apiClient.post('/admin/notification/send/user/', payload);
 
-            showToast(`Đã gửi thông báo cho ${form.userId}!`, 'success');
+            showToast(`Đã gửi thông báo cho ${sendForm.userId.trim()}!`, 'success');
+
             return true;
-        } catch (err) {
-            console.error(err);
-            showToast(err.response?.data?.message || 'Gửi thông báo thất bại!', 'error');
+        } catch (error) {
+            console.error('Send notification error:', error);
+
+            showToast(error.response?.data?.message || 'Gửi thông báo thất bại!', 'error');
+
             return false;
         } finally {
             setLoading(false);
         }
     };
 
+    // XỬ LÝ GỬI THÔNG BÁO
     const sendNotification = async () => {
-        if (!form.id_notifi || !form.title || !form.message) {
-            showToast('Vui lòng chọn thông báo từ danh sách!', 'warning');
+        if (loading || pending.current) return;
+
+        if (!sendForm.title.trim() || !sendForm.message.trim()) {
+            showToast('Vui lòng nhập tiêu đề và nội dung!', 'warning');
             return;
         }
 
-        if (form.sendTo === 'USER' && !form.userId) {
+        if (!sendForm.id_notifi) {
+            showToast('Vui lòng chọn thông báo cần gửi!', 'warning');
+            return;
+        }
+
+        if (sendForm.sendTo === 'USER' && !sendForm.userId.trim()) {
             showToast('Vui lòng nhập Email/UserId người nhận!', 'warning');
             return;
         }
 
-        const sent = form.sendTo === 'ALL' ? await sendToAll() : await sendToUser();
-        if (!sent) return;
+        if (sendForm.sendTo === 'ALL' && !window.confirm('Gửi thông báo này cho toàn bộ người dùng?')) return;
+        pending.current = true;
+        try {
+            let success;
 
-        // reset form sau khi gửi
-        setForm({ id_notifi: '', title: '', message: '', id_type: '', sendTo: 'ALL', userId: '' });
+            if (sendForm.sendTo === 'ALL') {
+                success = await sendToAll();
+            } else {
+                success = await sendToUser();
+            }
+
+            // Chỉ reset form khi gửi thành công
+            if (success) {
+                setSendForm({
+                    ...EMPTY_FORM,
+                });
+            }
+        } finally {
+            pending.current = false;
+        }
     };
+
     return {
         detail,
         setDetail,
+
         data,
+
         modalOpen,
         setModalOpen,
+
         editing,
+
         page,
         totalPages,
         loading,
+
         types,
+
         form,
         setForm,
+
         loadData,
+        loadTypes,
+        sendForm,
+        setSendForm,
         selectNotification,
+
         openAdd,
         openEdit,
+
         handleSave,
         sendNotification,
     };

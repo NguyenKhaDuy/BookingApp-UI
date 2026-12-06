@@ -12,9 +12,9 @@ import StaffConfirmModal from "./StaffConfirmModal";
 import useStaffManagement from "./useStaffManagement";
 export default function StaffManagement() {
 const state = useStaffManagement();
-const {staffs, statuses, staffStatuses, page, setPage, totalPages, loading, detailLoading, deleting, search, setSearch, statusFilter, setStatusFilter, modal, setModal, selectedStaff, setSelectedStaff, loadError, notify, closeModal, fetchStaffs, fetchStatuses, fetchStaffStatuses, handleOpenDetail, handleDelete, handleSuccess, filteredStaffs} = state;
+const {staffs, statuses, staffStatuses, page, setPage, totalPages, loading, detailLoading, deleting, modal, setModal, selectedStaff, setSelectedStaff, loadError, notify, closeModal, fetchStaffs, handleOpenDetail, handleDelete, handleSuccess, filteredStaffs} = state;
     return (
-        <div className="min-h-screen w-full min-w-0 max-w-full bg-slate-50 p-3 font-sans md:p-4">
+        <div className="min-h-screen w-full min-w-0 max-w-full bg-slate-50 p-3 font-sans md:p-5">
             {/* HEADER */}
 
             <StaffHeader setModal={setModal} />
@@ -25,7 +25,7 @@ const {staffs, statuses, staffStatuses, page, setPage, totalPages, loading, deta
 
             {/* DANH SÁCH */}
 
-            <div className="mt-4 w-full min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="mt-5 w-full min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <StaffToolbar {...state} />
 
                 {loadError && (
@@ -60,7 +60,7 @@ const {staffs, statuses, staffStatuses, page, setPage, totalPages, loading, deta
 
                 {/* FOOTER */}
 
-                <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 px-5 py-4 sm:flex-row">
+                <div className="flex flex-col items-center justify-between gap-4 border-t border-slate-100 bg-white px-5 py-4 sm:flex-row">
                     <p className="text-sm text-slate-500">
                         Hiển thị
                         <span className="mx-1 font-bold text-slate-800">{filteredStaffs.length}</span>

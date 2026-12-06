@@ -8,7 +8,7 @@ export default function StaffConfirmModal({ staff, onClose, onConfirm, loading }
     return (
         <Modal title="Xóa nhân viên" onClose={onClose} maxWidth="max-w-md" busy={loading}>
             <div className="px-6 py-7 text-center">
-                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full bg-red-50">
+                <div className="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-2xl bg-red-50">
                     <Trash2 size={34} className="text-red-500" />
                 </div>
 
@@ -29,7 +29,7 @@ export default function StaffConfirmModal({ staff, onClose, onConfirm, loading }
                 </div>
             </div>
 
-            <div className="flex gap-3 border-t border-slate-100 px-4 py-3">
+            <div className="flex gap-3 border-t border-slate-100 bg-slate-50 px-5 py-4">
                 <button
                     disabled={loading}
                     onClick={onClose}

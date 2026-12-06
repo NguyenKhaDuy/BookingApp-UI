@@ -22,7 +22,7 @@ export default function TechnicianPagination({ filtered, currentPage, totalPages
                         <button
                             disabled={loading}
                             onClick={() => setCurrentPage(p)}
-                            className={`rounded-lg border px-3 py-1.5 text-sm ${p === currentPage ? 'bg-orange-600 text-white' : 'bg-white text-slate-600'}`}
+                            className={`rounded-lg border px-3 py-1.5 text-sm ${p === currentPage ? 'bg-orange-500 text-white' : 'bg-white text-slate-600'}`}
                         >
                             {p}
                         </button>

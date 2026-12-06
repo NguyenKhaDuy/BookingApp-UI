@@ -1,152 +1,101 @@
 import { useEffect, useState } from 'react';
 import apiClient from '../../../../utils/apiClient';
-
+const localDate = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 export default function useRevenueChart() {
     const [mode, setMode] = useState('DAY');
     const [data, setData] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-    const [dateFrom, setDateFrom] = useState('');
-    const [dateTo, setDateTo] = useState('');
-    const [month, setMonth] = useState('');
-    const [year, setYear] = useState('');
-
-    // ==========================================
-    // KHỞI TẠO NGÀY HIỆN TẠI
-    // ==========================================
-
-    useEffect(() => {
-        const today = new Date();
-
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-
-        setDateFrom(`${yyyy}-${mm}-${dd}`);
-        setDateTo(`${yyyy}-${mm}-${dd}`);
-        setMonth(mm);
-        setYear(yyyy);
-    }, []);
-
-    // ==========================================
-    // LẤY DỮ LIỆU THỐNG KÊ DOANH THU
-    // ==========================================
-
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState('');
+    const [dateFrom, setDateFrom] = useState(localDate);
+    const [dateTo, setDateTo] = useState(localDate);
+    const [month, setMonth] = useState(() => localDate().slice(5, 7));
+    const [year, setYear] = useState(() => String(new Date().getFullYear()));
+    const [revision, setRevision] = useState(0);
+    const refresh = () => setRevision((v) => v + 1);
     useEffect(() => {
         if (
-            (mode === 'DAY' && (!dateFrom || !dateTo)) ||
-            (mode === 'MONTH' && !month) ||
-            (mode === 'YEAR' && !year)
+            (mode === 'DAY' && (!dateFrom || !dateTo || dateFrom > dateTo)) ||
+            (mode === 'MONTH' &&
+                (!month || !Number.isInteger(Number(month)) || Number(month) < 1 || Number(month) > 12)) ||
+            (mode === 'YEAR' && (!year || !Number.isInteger(Number(year)) || Number(year) < 1))
         ) {
+            setData([]);
+            setError('Vui lòng chọn thời gian hợp lệ.');
             setLoading(false);
             return;
         }
-
         const controller = new AbortController();
-
-        const fetchData = async () => {
-            setLoading(true);
-
+        setLoading(true);
+        setData([]);
+        setError('');
+        const timer = setTimeout(async () => {
             try {
-                let endpoint;
-                let params;
-                let label;
-
-                // Thống kê doanh thu theo ngày
+                let endpoint, params, label;
                 if (mode === 'DAY') {
                     endpoint = '/admin/statistic/revenueOfDay/';
-
-                    params = {
-                        dateFrom,
-                        dateTo,
-                    };
-
-                    label = `${dateFrom} → ${dateTo}`;
-                }
-
-                // Thống kê doanh thu theo tháng
-                else if (mode === 'MONTH') {
+                    params = { dateFrom, dateTo };
+                    label = `${dateFrom.split('-').reverse().join('/')} – ${dateTo.split('-').reverse().join('/')}`;
+                } else if (mode === 'MONTH') {
                     endpoint = '/admin/statistic/revenueOfMonth/';
-
-                    params = {
-                        currentMonth: month,
-                    };
-
-                    label = `Tháng ${month}`;
-                }
-
-                // Thống kê doanh thu theo năm
-                else {
+                    params = { currentMonth: month };
+                    label = `Tháng ${Number(month)}`;
+                } else {
                     endpoint = '/admin/statistic/revenueOfYear/';
-
-                    params = {
-                        currentYear: year,
-                    };
-
+                    params = { currentYear: year };
                     label = `Năm ${year}`;
                 }
-
-                const res = await apiClient.get(endpoint, {
-                    params,
-                    signal: controller.signal,
-                });
-
+                const res = await apiClient.get(endpoint, { params, signal: controller.signal });
                 if (controller.signal.aborted) return;
-
-                setData([
-                    {
-                        label,
-                        revenue: res.data?.data ?? 0,
-                    },
-                ]);
-            } catch (error) {
-                if (controller.signal.aborted) return;
-
-                console.error(
-                    'Lỗi thống kê doanh thu:',
-                    error
+                const body = [res?.data?.data, res?.data, res].find(
+                    (item) => item?.totalRevenue != null && item?.totalVoucherCost != null,
                 );
-
-                setData([]);
-            } finally {
+                const totalRevenue = Number(body?.totalRevenue),
+                    totalVoucherCost = Number(body?.totalVoucherCost);
+                if (
+                    !body ||
+                    !Number.isFinite(totalRevenue) ||
+                    !Number.isFinite(totalVoucherCost) ||
+                    String(body.totalRevenue).trim() === '' ||
+                    String(body.totalVoucherCost).trim() === ''
+                )
+                    throw new Error(res?.data?.message || 'API không trả về dữ liệu doanh thu hợp lệ.');
+                setData([{ label, totalRevenue, totalVoucherCost }]);
+            } catch (err) {
                 if (!controller.signal.aborted) {
-                    setLoading(false);
+                    setData([]);
+                    setError(
+                        err?.response?.data?.message ||
+                            err?.response?.data?.error ||
+                            err?.message ||
+                            'Không thể tải thống kê doanh thu.',
+                    );
                 }
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
             }
-        };
-
-        // Debounce 300ms
-        const timer = setTimeout(() => {
-            fetchData();
         }, 300);
-
         return () => {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [mode, dateFrom, dateTo, month, year]);
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+    }, [mode, dateFrom, dateTo, month, year, revision]);
     return {
         mode,
         setMode,
-
         data,
         loading,
-
+        error,
         dateFrom,
         setDateFrom,
-
         dateTo,
         setDateTo,
-
         month,
         setMonth,
-
         year,
         setYear,
+        refresh,
     };
 }

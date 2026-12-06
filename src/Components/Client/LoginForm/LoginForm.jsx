@@ -1,18 +1,52 @@
-import { useState, useContext } from 'react';
-import axios from 'axios';
-import { Mail, Lock, Eye, EyeOff } from 'lucide-react';
+import { useState, useContext, useRef } from 'react';
+
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Loader2, ShieldCheck, UserRound, ShieldAlert } from 'lucide-react';
+
 import { Link, useNavigate } from 'react-router-dom';
+
 import { UserContext } from '../../../Context/UserContext';
 import { useToast } from '../../../Context/ToastContext';
+
 import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
+
 import apiClient from '../../../utils/apiClient';
 import { API_URL_GG } from '../../../utils/api.js';
 
 let stompClient = null;
 
+const LOGIN_TABS = [
+    {
+        value: 'CUSTOMER',
+        label: 'Khách hàng',
+        icon: UserRound,
+    },
+    {
+        value: 'ADMIN',
+        label: 'Quản trị & Nhân viên',
+        icon: ShieldCheck,
+    },
+];
+
+const INPUT_CLASS = `
+    h-[52px] w-full rounded-xl
+    border border-slate-200 bg-slate-50/70
+    pl-12 pr-4 text-sm text-slate-800
+    outline-none transition-all duration-200
+    placeholder:text-slate-400
+    hover:border-slate-300
+    focus:border-orange-500 focus:bg-white
+    focus:ring-4 focus:ring-orange-500/10
+    disabled:cursor-not-allowed
+    disabled:opacity-60
+`;
+
 export default function LoginForm() {
+    const [activeTab, setActiveTab] = useState('CUSTOMER');
+
     const [loading, setLoading] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
+
+    const submittingRef = useRef(false);
 
     const { showToast } = useToast();
     const navigate = useNavigate();
@@ -23,6 +57,24 @@ export default function LoginForm() {
         password: '',
     });
 
+    const isAdminTab = activeTab === 'ADMIN';
+
+    // CHUYỂN TAB ĐĂNG NHẬP
+    const handleChangeTab = (tab) => {
+        if (loading || submittingRef.current || tab === activeTab) {
+            return;
+        }
+
+        setActiveTab(tab);
+        setShowPassword(false);
+
+        setForm({
+            email: '',
+            password: '',
+        });
+    };
+
+    // THAY ĐỔI INPUT
     const handleChange = (e) => {
         setForm((prev) => ({
             ...prev,
@@ -30,10 +82,13 @@ export default function LoginForm() {
         }));
     };
 
+    // XỬ LÝ ĐĂNG NHẬP
     const handleSubmit = async (e) => {
         e.preventDefault();
 
-        if (loading) return;
+        if (loading || submittingRef.current) return;
+
+        submittingRef.current = true;
 
         try {
             setLoading(true);
@@ -42,18 +97,52 @@ export default function LoginForm() {
 
             const roles = res.data.roles || [];
 
+            const isAdmin = roles.includes('ADMIN');
+            const isStaff = roles.includes('STAFF');
+            const isTechnician = roles.includes('TECHNICIAN');
+            const isCustomer = roles.includes('CUSTOMER');
+
             let redirectPath;
 
-            if (roles.includes('ADMIN')) {
-                redirectPath = '/admin/home';
-            } else if (roles.includes('STAFF')) {
-                redirectPath = '/staff/home';
-            } else if (roles.includes('TECHNICIAN')) {
-                redirectPath = '/technician/home';
-            } else if (roles.includes('CUSTOMER')) {
-                redirectPath = '/';
-            } else {
-                showToast('Tài khoản chưa được cấp quyền truy cập.', 'error');
+            // TAB ADMIN VÀ STAFF
+            if (isAdminTab) {
+                if (isAdmin) {
+                    redirectPath = '/admin/home';
+                } else if (isStaff) {
+                    redirectPath = '/staff/home';
+                }
+            }
+
+            // TAB KHÁCH HÀNG
+            else {
+                if (!isAdmin && !isStaff) {
+                    if (isTechnician) {
+                        redirectPath = '/technician/home';
+                    } else if (isCustomer) {
+                        redirectPath = '/';
+                    }
+                }
+            }
+
+            // TÀI KHOẢN KHÔNG PHÙ HỢP VỚI TAB
+            if (!redirectPath) {
+                // Hủy phiên vừa được tạo bởi API đăng nhập.
+                try {
+                    await apiClient.post('/logout/');
+                } catch (logoutError) {
+                    console.error('LOGOUT ERROR:', logoutError);
+                }
+
+                localStorage.removeItem('user');
+                setUser(null);
+
+                if (isAdminTab) {
+                    showToast('Tài khoản này không có quyền truy cập khu vực quản trị.', 'error');
+                } else if (isAdmin || isStaff) {
+                    showToast('Vui lòng đăng nhập tại tab Quản trị & Nhân viên.', 'warning');
+                } else {
+                    showToast('Tài khoản chưa được cấp quyền truy cập.', 'error');
+                }
 
                 return;
             }
@@ -79,109 +168,226 @@ export default function LoginForm() {
             showToast(error.response?.data?.message || 'Sai email hoặc mật khẩu', 'error');
         } finally {
             setLoading(false);
+            submittingRef.current = false;
         }
     };
 
+    // GOOGLE LOGIN CHỈ HIỂN THỊ Ở TAB KHÁCH HÀNG
     const handleGoogleLogin = () => {
+        if (isAdminTab || loading || submittingRef.current) {
+            return;
+        }
+
         window.location.href = `${API_URL_GG}/oauth2/authorization/google`;
     };
 
     return (
-        <form className="w-full space-y-5" onSubmit={handleSubmit}>
-            {/* Email */}
-            <div className="flex flex-col gap-2">
-                <label className="text-sm font-semibold text-gray-700">Email</label>
+        <div className="w-full">
+            {/* ================= LOGIN TABS ================= */}
+            <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-xl border border-slate-100 bg-slate-100 p-1.5">
+                {LOGIN_TABS.map((tab) => {
+                    const Icon = tab.icon;
+                    const isActive = activeTab === tab.value;
 
-                <div className="relative">
-                    <Mail className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                    return (
+                        <button
+                            key={tab.value}
+                            type="button"
+                            disabled={loading}
+                            aria-pressed={isActive}
+                            onClick={() => handleChangeTab(tab.value)}
+                            className={`flex min-h-[48px] items-center justify-center gap-2 rounded-lg px-2 py-3 text-xs font-semibold transition-all duration-200 disabled:cursor-not-allowed sm:text-sm ${
+                                isActive
+                                    ? 'bg-white text-orange-600 shadow-sm ring-1 ring-slate-200/60'
+                                    : 'text-slate-500 hover:bg-white/50 hover:text-slate-700'
+                            } `}
+                        >
+                            <Icon size={18} className="shrink-0" />
 
-                    <input
-                        type="email"
-                        name="email"
-                        value={form.email}
-                        onChange={handleChange}
-                        placeholder="Nhập email của bạn"
-                        className="w-full rounded-lg border bg-white py-3 pl-10 pr-4 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-300"
-                        required
-                    />
-                </div>
+                            <span>{tab.label}</span>
+                        </button>
+                    );
+                })}
             </div>
 
-            {/* Password */}
-            <div className="flex flex-col gap-2">
-                <label className="text-sm font-semibold text-gray-700">Mật khẩu</label>
+            {/* ================= ADMIN NOTICE ================= */}
+            {isAdminTab && (
+                <div className="mb-6 flex items-start gap-3 rounded-xl border border-orange-100 bg-orange-50 p-4">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-orange-100 text-orange-600">
+                        <ShieldAlert size={19} />
+                    </div>
 
-                <div className="relative">
-                    <Lock className="absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400" />
+                    <div>
+                        <h3 className="text-sm font-semibold text-orange-900">Khu vực quản trị</h3>
 
-                    <input
-                        type={showPassword ? 'text' : 'password'}
-                        name="password"
-                        value={form.password}
-                        onChange={handleChange}
-                        placeholder="Nhập mật khẩu"
-                        className="w-full rounded-lg border bg-white py-3 pl-10 pr-12 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-300"
-                        required
-                    />
+                        <p className="mt-1 text-xs leading-relaxed text-orange-700">
+                            Dành riêng cho quản trị viên và nhân viên được cấp tài khoản bởi hệ thống KingTech.
+                        </p>
+                    </div>
+                </div>
+            )}
 
-                    <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 transition hover:text-gray-600"
-                        tabIndex={-1}
+            {/* ================= LOGIN FORM ================= */}
+            <form className="w-full space-y-5" onSubmit={handleSubmit}>
+                {/* EMAIL */}
+                <div className="space-y-2">
+                    <label htmlFor="login-email" className="block text-sm font-semibold text-slate-700">
+                        Địa chỉ email
+                    </label>
+
+                    <div className="group relative">
+                        <Mail
+                            size={19}
+                            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-orange-500"
+                        />
+
+                        <input
+                            id="login-email"
+                            type="email"
+                            name="email"
+                            value={form.email}
+                            onChange={handleChange}
+                            placeholder={isAdminTab ? 'Nhập email quản trị hoặc nhân viên' : 'example@gmail.com'}
+                            autoComplete="email"
+                            disabled={loading}
+                            required
+                            className={INPUT_CLASS}
+                        />
+                    </div>
+                </div>
+
+                {/* PASSWORD */}
+                <div className="space-y-2">
+                    <label htmlFor="login-password" className="block text-sm font-semibold text-slate-700">
+                        Mật khẩu
+                    </label>
+
+                    <div className="group relative">
+                        <Lock
+                            size={19}
+                            className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-slate-400 transition-colors group-focus-within:text-orange-500"
+                        />
+
+                        <input
+                            id="login-password"
+                            type={showPassword ? 'text' : 'password'}
+                            name="password"
+                            value={form.password}
+                            onChange={handleChange}
+                            placeholder="Nhập mật khẩu của bạn"
+                            autoComplete="current-password"
+                            disabled={loading}
+                            required
+                            className={`${INPUT_CLASS} !pr-14`}
+                        />
+
+                        <button
+                            type="button"
+                            disabled={loading}
+                            onClick={() => setShowPassword((prev) => !prev)}
+                            aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                            className="absolute right-2.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400"
+                        >
+                            {showPassword ? <EyeOff size={19} /> : <Eye size={19} />}
+                        </button>
+                    </div>
+                </div>
+
+                {/* FORGOT PASSWORD */}
+                <div className="flex justify-end">
+                    <Link
+                        to="/forgot-password"
+                        className="text-sm font-semibold text-orange-500 transition-colors hover:text-orange-700 hover:underline"
                     >
-                        {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-                    </button>
+                        Quên mật khẩu?
+                    </Link>
                 </div>
-            </div>
 
-            {/* Quên mật khẩu */}
-            <div className="flex justify-end">
-                <Link to="/forgot-password" className="text-sm font-semibold text-orange-500 hover:underline">
-                    Quên mật khẩu?
-                </Link>
-            </div>
+                {/* LOGIN BUTTON */}
+                <button
+                    type="submit"
+                    disabled={loading}
+                    className="group flex h-[52px] w-full items-center justify-center gap-2.5 rounded-xl bg-orange-500 text-sm font-semibold text-white shadow-[0_5px_15px_rgba(249,115,22,0.22)] transition-all duration-200 hover:bg-orange-600 hover:shadow-[0_8px_20px_rgba(249,115,22,0.3)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-200 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                    {loading ? (
+                        <>
+                            <Loader2 size={19} className="animate-spin" />
+                            Đang đăng nhập...
+                        </>
+                    ) : (
+                        <>
+                            {isAdminTab ? 'Đăng nhập hệ thống' : 'Đăng nhập'}
 
-            {/* Đăng nhập */}
-            <button
-                type="submit"
-                disabled={loading}
-                className="w-full rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 py-3 text-lg font-semibold text-white transition hover:from-orange-600 hover:to-orange-700 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
-            </button>
+                            <ArrowRight size={18} className="transition-transform group-hover:translate-x-1" />
+                        </>
+                    )}
+                </button>
 
-            {/* Divider */}
-            <div className="flex items-center gap-3">
-                <div className="h-px flex-1 bg-gray-300" />
+                {/* ================= CUSTOMER ONLY ================= */}
+                {!isAdminTab && (
+                    <>
+                        {/* DIVIDER */}
+                        <div className="flex items-center gap-4 py-1">
+                            <div className="h-px flex-1 bg-slate-200" />
 
-                <span className="text-sm text-gray-500">hoặc</span>
+                            <span className="whitespace-nowrap text-xs font-medium text-slate-400">
+                                Hoặc tiếp tục với
+                            </span>
 
-                <div className="h-px flex-1 bg-gray-300" />
-            </div>
+                            <div className="h-px flex-1 bg-slate-200" />
+                        </div>
 
-            {/* Google Login */}
-            <button
-                type="button"
-                disabled={loading}
-                onClick={handleGoogleLogin}
-                className="flex w-full items-center justify-center gap-3 rounded-xl border py-3 transition hover:bg-gray-50 disabled:opacity-60"
-            >
-                <img src="https://developers.google.com/identity/images/g-logo.png" alt="Google" className="h-5 w-5" />
+                        {/* GOOGLE LOGIN */}
+                        <button
+                            type="button"
+                            disabled={loading}
+                            onClick={handleGoogleLogin}
+                            className="flex h-[52px] w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white text-sm font-semibold text-slate-700 transition-all duration-200 hover:border-slate-300 hover:bg-slate-50 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+                        >
+                            <img
+                                src="https://developers.google.com/identity/images/g-logo.png"
+                                alt="Google"
+                                className="h-5 w-5 object-contain"
+                            />
+                            Đăng nhập bằng Google
+                        </button>
 
-                <span className="font-medium">Đăng nhập bằng Google</span>
-            </button>
+                        {/* REGISTER */}
+                        <div className="pt-2 text-center">
+                            <p className="text-sm text-slate-500">
+                                Chưa có tài khoản?{' '}
+                                <Link
+                                    to="/register"
+                                    className="font-semibold text-orange-500 transition-colors hover:text-orange-700 hover:underline"
+                                >
+                                    Đăng ký ngay
+                                </Link>
+                            </p>
+                        </div>
+                    </>
+                )}
 
-            {/* Đăng ký */}
-            <p className="text-center text-sm text-gray-600">
-                Chưa có tài khoản?{' '}
-                <Link to="/register" className="font-semibold text-orange-500 hover:underline">
-                    Đăng ký ngay
-                </Link>
-            </p>
+                {/* ================= ADMIN ONLY ================= */}
+                {isAdminTab && (
+                    <div className="rounded-xl border border-slate-100 bg-slate-50 p-4 text-center">
+                        <p className="text-xs leading-relaxed text-slate-500">
+                            Nếu gặp vấn đề khi đăng nhập, vui lòng liên hệ quản trị viên hệ thống để được hỗ trợ.
+                        </p>
+                    </div>
+                )}
 
-            <LoadingOverlay show={loading} />
-        </form>
+                {/* FOOTER */}
+                <div className="flex items-center justify-center gap-2 border-t border-slate-100 pt-5">
+                    <ShieldCheck size={16} className="text-slate-400" />
+
+                    <span className="text-xs text-slate-400">
+                        {isAdminTab ? 'Hệ thống quản trị KingTech' : 'Hệ thống đăng nhập KingTech'}
+                    </span>
+                </div>
+
+                <LoadingOverlay show={loading} />
+            </form>
+        </div>
     );
 }
 

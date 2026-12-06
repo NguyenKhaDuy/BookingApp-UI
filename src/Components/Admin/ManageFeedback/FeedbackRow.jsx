@@ -1,25 +1,31 @@
 import React from 'react';
-import { Eye } from 'lucide-react';
+import { Eye, UserRound } from 'lucide-react';
 import { hasReply } from './feedbackUtils';
 import FeedbackStatusBadge from './FeedbackStatusBadge';
 export default function FeedbackRow({ r, openDetail }) {
     return (
-        <tr key={r.id_feedback} className="border-b hover:bg-gray-50">
-            <td className="max-w-[180px] break-all px-3 py-3">{r.id_feedback}</td>
-            <td className="max-w-[180px] break-all px-3 py-3">{r.id_request}</td>
-            <td className="px-3 py-3 font-medium">{r.name_customer}</td>
-            <td className="px-3 py-3">{r.name_techinician || '—'}</td>
-            <td className="px-3 py-3">
+        <tr className="border-b border-slate-100 text-slate-600 hover:bg-slate-50">
+            <td className="max-w-[180px] break-all px-4 py-4 font-mono text-xs">{r.id_feedback}</td>
+            <td className="max-w-[180px] break-all px-4 py-4 font-mono text-xs">{r.id_request || '—'}</td>
+            <td className="px-4 py-4">
+                <div className="flex items-center gap-2 font-semibold text-slate-800">
+                    <span className="rounded-lg bg-orange-50 p-2 text-orange-600">
+                        <UserRound size={17} />
+                    </span>
+                    {r.name_customer || '—'}
+                </div>
+            </td>
+            <td className="px-4 py-4">{r.name_techinician || '—'}</td>
+            <td className="px-4 py-4">
                 <FeedbackStatusBadge item={r} />
             </td>
-            <td className="px-3 py-3">{hasReply(r) ? r.fullNameStaff || 'Chưa có tên nhân viên' : '—'}</td>
-            <td className="px-3 py-3 text-center">
+            <td className="px-4 py-4">{hasReply(r) ? r.fullNameStaff || 'Chưa có tên nhân viên' : '—'}</td>
+            <td className="px-4 py-4">
                 <button
                     onClick={() => openDetail(r.id_feedback)}
-                    className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs text-white hover:bg-orange-700"
+                    className="flex items-center gap-2 rounded-lg bg-orange-50 px-3 py-2 font-medium text-orange-600 hover:bg-orange-100"
                 >
-                    <Eye className="mr-1 inline-block h-4 w-4" />
-                    Xem
+                    <Eye size={16} /> Xem
                 </button>
             </td>
         </tr>

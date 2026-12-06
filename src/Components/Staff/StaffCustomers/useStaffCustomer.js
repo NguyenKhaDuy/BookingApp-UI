@@ -1,10 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import apiClient from '../../../utils/apiClient';
-import { STATUS, getStatus } from './customerUtils ';
-async function request(path, signal) {
-    const response = await apiClient.get(path, { signal });
-    return response.data;
-}
+import { STATUS, getStatus, request } from './customerUtils.js';
 export default function useStaffCustomer() {
     const [customers, setCustomers] = useState([]);
     const statuses = Object.keys(STATUS);
@@ -20,11 +15,17 @@ export default function useStaffCustomer() {
     const [loadingDetail, setLoadingDetail] = useState(false);
     const [detailError, setDetailError] = useState('');
     const closeDetail = useCallback(() => setSelected(null), []);
-
+    const openDetail = (c) => {
+        setDetail(c);
+        setDetailError('');
+        setLoadingDetail(true);
+        setSelected(c);
+    };
     useEffect(() => {
         const controller = new AbortController();
         setLoading(true);
         setError('');
+        setCustomers([]);
         request(`/admin/customers/?pageNo=${currentPage}`, controller.signal)
             .then((json) => {
                 if (controller.signal.aborted) return;
@@ -37,14 +38,13 @@ export default function useStaffCustomer() {
                 setCustomers(Array.isArray(json.data) ? json.data : []);
             })
             .catch((e) => {
-                if (!controller.signal.aborted) setError(e.response?.data?.message || e.message);
+                if (!controller.signal.aborted) setError(e.message || 'Không thể tải khách hàng');
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoading(false);
             });
         return () => controller.abort();
     }, [currentPage, refresh]);
-
     useEffect(() => {
         if (!selected) return;
         const controller = new AbortController();
@@ -56,30 +56,23 @@ export default function useStaffCustomer() {
                 if (!controller.signal.aborted) setDetail({ ...selected, ...json.data });
             })
             .catch((e) => {
-                if (!controller.signal.aborted) setDetailError(e.response?.data?.message || e.message);
+                if (!controller.signal.aborted) setDetailError(e.message || 'Không thể tải chi tiết');
             })
             .finally(() => {
                 if (!controller.signal.aborted) setLoadingDetail(false);
             });
         return () => controller.abort();
     }, [selected]);
-
-    const filtered = customers.filter((c) => {
-        const q = query.trim().toLowerCase();
-        return (
+    const q = query.trim().toLowerCase();
+    const filtered = customers.filter(
+        (c) =>
             [c.id_user, c.full_name, c.email, c.phone_number].some((v) =>
                 String(v ?? '')
                     .toLowerCase()
                     .includes(q),
             ) &&
-            (statusFilter === 'ALL' || getStatus(c) === statusFilter)
-        );
-    });
-    const pages = [...new Set([1, currentPage - 1, currentPage, currentPage + 1, totalPages])]
-        .filter((p) => p >= 1 && p <= totalPages)
-        .sort((a, b) => a - b);
-    const pageButton =
-        'rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm text-slate-600 hover:bg-orange-50 disabled:opacity-40';
+            (statusFilter === 'ALL' || getStatus(c) === statusFilter),
+    );
     return {
         customers,
         statuses,
@@ -94,16 +87,11 @@ export default function useStaffCustomer() {
         error,
         setRefresh,
         selected,
-        setSelected,
         detail,
-        setDetail,
         loadingDetail,
-        setLoadingDetail,
         detailError,
-        setDetailError,
         closeDetail,
         filtered,
-        pages,
-        pageButton,
+        openDetail,
     };
 }

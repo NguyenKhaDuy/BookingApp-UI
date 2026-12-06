@@ -1,5 +1,4 @@
-import React from 'react';
-import { ACCOUNT } from './technicianUtils';
+import { ACCOUNT } from './technicianUtils.js';
 export default function AccountBadge({ value }) {
     const [label, style] = ACCOUNT[value] || ['Chưa xác định', 'bg-slate-100 text-slate-500'];
     return (

@@ -6,18 +6,25 @@ import FeedbackContent from './FeedbackContent';
 import FeedbackReply from './FeedbackReply';
 export default function FeedbackDetailModal(props) {
     return (
-        <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-black/50 px-4 backdrop-blur-sm">
-            <div className="w-full max-w-3xl animate-[fadeIn_0.2s_ease] overflow-hidden rounded-2xl bg-white shadow-2xl">
+        <div className="fixed inset-0 z-[9999] !mt-0 flex items-center justify-center bg-black/40 p-4">
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Chi tiết phản hồi"
+                className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+            >
                 <FeedbackDetailHeader {...props} />
-                <div className="max-h-[75vh] space-y-6 overflow-y-auto p-5">
+                <div className="min-h-0 space-y-4 overflow-y-auto bg-slate-50 p-5">
                     {props.loadingDetail ? (
                         <FeedbackDetailLoading />
                     ) : (
-                        <>
-                            <CustomerInfo {...props} />
-                            <FeedbackContent {...props} />
-                            <FeedbackReply {...props} />
-                        </>
+                        props.selected && (
+                            <>
+                                <CustomerInfo {...props} />
+                                <FeedbackContent {...props} />
+                                <FeedbackReply {...props} />
+                            </>
+                        )
                     )}
                 </div>
             </div>

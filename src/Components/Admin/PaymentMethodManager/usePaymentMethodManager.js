@@ -1,97 +1,57 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-
 export default function usePaymentMethodManager() {
     const { showToast } = useToast();
-
-    const [methods, setMethods] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-    const [modalOpen, setModalOpen] = useState(false);
-    const [editData, setEditData] = useState(null);
-
-    const [page, setPage] = useState(0);
-    const [totalPages, setTotalPages] = useState(0);
-
-    const [name, setName] = useState('');
-    const [code, setCode] = useState('');
-    const [iconFile, setIconFile] = useState(null);
-    const [preview, setPreview] = useState(null);
-
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [deleteId, setDeleteId] = useState(null);
-
-    // ==========================================
-    // LẤY DANH SÁCH PHƯƠNG THỨC THANH TOÁN
-    // ==========================================
-
+    const [methods, setMethods] = useState([]),
+        [loading, setLoading] = useState(false),
+        [error, setError] = useState('');
+    const [page, setPage] = useState(0),
+        [totalPages, setTotalPages] = useState(0),
+        [search, setSearch] = useState('');
+    const [modalOpen, setModalOpen] = useState(false),
+        [editData, setEditData] = useState(null);
+    const [name, setName] = useState(''),
+        [code, setCode] = useState(''),
+        [iconFile, setIconFile] = useState(null),
+        [preview, setPreview] = useState(null);
+    const [confirmOpen, setConfirmOpen] = useState(false),
+        [deleteId, setDeleteId] = useState(null);
+    const busy = useRef(false),
+        request = useRef(0),
+        readerRef = useRef(null);
     const loadData = async (pageIndex = 0, signal) => {
+        const seq = ++request.current;
+        setLoading(true);
+        setError('');
         try {
-            setLoading(true);
-
-            const res = await apiClient.get(
-                '/admin/paymentmethod/',
-                {
-                    params: {
-                        pageNo: pageIndex + 1,
-                    },
-                    signal,
-                }
-            );
-
-            if (signal?.aborted) return;
-
-            const json = res.data;
-
-            setMethods(
-                Array.isArray(json?.data) ? json.data : []
-            );
-
-            setTotalPages(
-                Number(json?.total_page) || 0
-            );
-
+            const res = await apiClient.get('/admin/paymentmethod/', { params: { pageNo: pageIndex + 1 }, signal });
+            if (signal?.aborted || seq !== request.current) return;
+            setMethods(Array.isArray(res.data?.data) ? res.data.data : []);
+            setTotalPages(Math.max(0, Number(res.data?.total_page) || 0));
             setPage(pageIndex);
-        } catch (error) {
-            if (
-                signal?.aborted ||
-                error.code === 'ERR_CANCELED'
-            ) {
-                return;
-            }
-
-            console.error('LOAD PAYMENT METHOD ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Không thể tải dữ liệu phương thức thanh toán!',
-                'error'
-            );
+        } catch (e) {
+            if (signal?.aborted || seq !== request.current || e.code === 'ERR_CANCELED') return;
+            setError(e.response?.data?.message || 'Không thể tải phương thức thanh toán');
+            setMethods([]);
         } finally {
-            if (!signal?.aborted) {
-                setLoading(false);
-            }
+            if (!signal?.aborted && seq === request.current) setLoading(false);
         }
     };
-
-    // ==========================================
-    // KHỞI TẠO DỮ LIỆU
-    // ==========================================
-
     useEffect(() => {
-        const controller = new AbortController();
-
-        loadData(0, controller.signal);
-
-        return () => controller.abort();
+        const c = new AbortController();
+        loadData(0, c.signal);
+        return () => {
+            c.abort();
+            request.current++;
+            readerRef.current?.abort();
+        };
     }, []);
-
-    // ==========================================
-    // MỞ MODAL THÊM MỚI
-    // ==========================================
-
+    const resetReader = () => {
+        if (readerRef.current?.readyState === 1) readerRef.current.abort();
+    };
     const openAdd = () => {
+        resetReader();
         setEditData(null);
         setName('');
         setCode('');
@@ -99,202 +59,116 @@ export default function usePaymentMethodManager() {
         setPreview(null);
         setModalOpen(true);
     };
-
-    // ==========================================
-    // MỞ MODAL CẬP NHẬT
-    // ==========================================
-
     const openEdit = (item) => {
+        resetReader();
         setEditData(item);
-
         setName(item.name_method || '');
         setCode(item.code || '');
-
+        setIconFile(null);
         setPreview(
             item.iconBase64
-                ? `data:image/png;base64,${item.iconBase64}`
-                : null
+                ? item.iconBase64.startsWith('data:')
+                    ? item.iconBase64
+                    : `data:image/png;base64,${item.iconBase64}`
+                : null,
         );
-
-        setIconFile(null);
         setModalOpen(true);
     };
-
-    // ==========================================
-    // CHỌN VÀ XEM TRƯỚC HÌNH ẢNH
-    // ==========================================
-
-    const handleFileChange = (event) => {
-        const file = event.target.files?.[0];
-
+    const handleFileChange = (e) => {
+        const file = e.target.files?.[0];
         if (!file) return;
-
-        setIconFile(file);
-
-        const reader = new FileReader();
-
-        reader.onloadend = () => {
-            setPreview(reader.result);
-        };
-
-        reader.readAsDataURL(file);
-    };
-
-    // ==========================================
-    // THÊM / CẬP NHẬT PHƯƠNG THỨC THANH TOÁN
-    // ==========================================
-
-    const saveModal = async () => {
-        if (loading) return;
-
-        if (!name.trim()) {
-            showToast(
-                'Tên phương thức không được để trống!',
-                'error'
-            );
+        if (!file.type.startsWith('image/')) {
+            showToast('Vui lòng chọn hình ảnh', 'error');
             return;
         }
-
-        const formData = new FormData();
-
-        if (editData) {
-            formData.append(
-                'id_method',
-                editData.id_method
-            );
+        resetReader();
+        const reader = new FileReader();
+        readerRef.current = reader;
+        reader.onload = () => {
+            setIconFile(file);
+            setPreview(reader.result);
+        };
+        reader.onerror = () => showToast('Không thể đọc ảnh', 'error');
+        reader.readAsDataURL(file);
+    };
+    const saveModal = async () => {
+        if (loading || busy.current || readerRef.current?.readyState === 1) return;
+        if (!name.trim()) {
+            showToast('Tên phương thức không được để trống!', 'error');
+            return;
         }
-
+        const formData = new FormData();
+        if (editData) formData.append('id_method', editData.id_method);
         formData.append('name_method', name.trim());
         formData.append('code', code);
-
-        if (iconFile) {
-            formData.append('iconBase64', iconFile);
-        }
-
+        if (iconFile) formData.append('iconBase64', iconFile);
+        busy.current = true;
+        setLoading(true);
         try {
-            setLoading(true);
-
-            if (editData) {
-                await apiClient.put(
-                    '/admin/payment/',
-                    formData
-                );
-            } else {
-                await apiClient.post(
-                    '/admin/payment/',
-                    formData
-                );
-            }
-
-            showToast(
-                editData
-                    ? 'Cập nhật thành công!'
-                    : 'Thêm mới thành công!',
-                'success'
-            );
-
+            await apiClient[editData ? 'put' : 'post']('/admin/payment/', formData);
+            showToast(editData ? 'Cập nhật thành công!' : 'Thêm mới thành công!', 'success');
             setModalOpen(false);
-
             await loadData(page);
-        } catch (error) {
-            console.error('SAVE PAYMENT METHOD ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Lưu thất bại!',
-                'error'
-            );
+        } catch (e) {
+            showToast(e.response?.data?.message || 'Lưu thất bại!', 'error');
         } finally {
+            busy.current = false;
             setLoading(false);
         }
     };
-
-    // ==========================================
-    // MỞ MODAL XÁC NHẬN XÓA
-    // ==========================================
-
     const openDeleteConfirm = (id) => {
         setDeleteId(id);
         setConfirmOpen(true);
     };
-
-    // ==========================================
-    // XÓA PHƯƠNG THỨC THANH TOÁN
-    // ==========================================
-
     const deletePayment = async () => {
-        if (loading || deleteId == null) return;
-
+        if (loading || busy.current || deleteId == null) return;
+        busy.current = true;
+        setLoading(true);
         try {
-            setLoading(true);
-
-            await apiClient.delete(
-                `/admin/payment/id-payment=${encodeURIComponent(deleteId)}`
-            );
-
-            showToast(
-                'Xóa thành công!',
-                'success'
-            );
-
+            await apiClient.delete(`/admin/payment/id-payment=${encodeURIComponent(deleteId)}`);
+            showToast('Xóa thành công!', 'success');
             setConfirmOpen(false);
             setDeleteId(null);
-
-            // Quay về trang trước nếu xóa phần tử cuối cùng
-            const nextPage =
-                methods.length === 1 && page > 0
-                    ? page - 1
-                    : page;
-
-            await loadData(nextPage);
-        } catch (error) {
-            console.error('DELETE PAYMENT METHOD ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Xóa thất bại!',
-                'error'
-            );
+            await loadData(methods.length === 1 && page > 0 ? page - 1 : page);
+        } catch (e) {
+            showToast(e.response?.data?.message || 'Xóa thất bại!', 'error');
         } finally {
+            busy.current = false;
             setLoading(false);
         }
     };
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+    const filtered = methods.filter((x) =>
+        [x.id_method, x.name_method, x.code].some((v) =>
+            String(v ?? '')
+                .toLowerCase()
+                .includes(search.trim().toLowerCase()),
+        ),
+    );
     return {
         methods,
+        filtered,
+        search,
+        setSearch,
         loading,
-
+        error,
         modalOpen,
         setModalOpen,
-
         editData,
-
         page,
         totalPages,
-
         name,
         setName,
-
         code,
         setCode,
-
         preview,
-
         confirmOpen,
         setConfirmOpen,
-
+        deleteId,
         loadData,
-
         openAdd,
         openEdit,
-
         handleFileChange,
         saveModal,
-
         openDeleteConfirm,
         deletePayment,
     };

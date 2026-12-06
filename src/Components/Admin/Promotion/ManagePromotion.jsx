@@ -7,59 +7,49 @@ import PromotionTable from './PromotionTable';
 import PromotionPagination from './PromotionPagination';
 import PromotionForm from './PromotionForm';
 import DeletePromotionModal from './DeletePromotionModal';
-import Modal from './PromotionModal';
-import Detail from './PromotionDetail';
-import { button } from './promotionUtils';
+import PromotionModal from './PromotionModal';
+import PromotionDetail from './PromotionDetail';
 export default function ManagePromotion() {
-    const state = useManagePromotion();
-    const { statusError, refresh, modal, busy, close, mutate, options, statusLoading } = state;
+    const s = useManagePromotion();
     return (
-        <div className="min-h-screen w-full min-w-0 max-w-full bg-slate-50 p-4 text-slate-800 md:p-7">
-            <PromotionHeader {...state} />
-            <PromotionStats {...state} />
-            {statusError && (
-                <div className="mb-3 flex items-center justify-between gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                    <span>Không tải được trạng thái: {statusError}</span>
-                    <button className={button} onClick={() => refresh((n) => n + 1)}>
+        <div className="min-h-screen min-w-0 bg-slate-50 p-4 text-slate-800 md:p-6">
+            <PromotionHeader {...s} />
+            <PromotionStats {...s} />
+            {s.statusError && (
+                <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                    {s.statusError}{' '}
+                    <button onClick={() => s.refresh((n) => n + 1)} className="underline">
                         Thử lại
                     </button>
                 </div>
             )}
-            <section className="min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <PromotionToolbar {...state} />
-                <PromotionTable {...state} />
-                <PromotionPagination {...state} />
+            <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+                <PromotionToolbar {...s} />
+                <PromotionTable {...s} />
+                <PromotionPagination {...s} />
             </section>
-            {modal && (
-                <Modal
+            {s.modal && (
+                <PromotionModal
                     title={
                         {
                             add: 'Thêm khuyến mãi',
-                            edit: 'Sửa khuyến mãi',
+                            edit: 'Chỉnh sửa khuyến mãi',
                             detail: 'Chi tiết khuyến mãi',
                             delete: 'Xác nhận xóa',
-                        }[modal.type]
+                        }[s.modal.type]
                     }
-                    onClose={close}
-                    busy={busy}
-                    compact={modal.type === 'delete'}
+                    onClose={s.close}
+                    busy={s.busy}
+                    compact={s.modal.type === 'delete'}
                 >
-                    {modal.type === 'detail' ? (
-                        <Detail item={modal.item} />
-                    ) : modal.type === 'delete' ? (
-                        <DeletePromotionModal {...state} />
+                    {s.modal.type === 'detail' ? (
+                        <PromotionDetail item={s.modal.item} />
+                    ) : s.modal.type === 'delete' ? (
+                        <DeletePromotionModal {...s} />
                     ) : (
-                        <PromotionForm
-                            item={modal.item}
-                            busy={busy}
-                            onSave={mutate}
-                            onClose={close}
-                            options={options}
-                            statusLoading={statusLoading}
-                            statusError={statusError}
-                        />
+                        <PromotionForm {...s} item={s.modal.item} onSave={s.mutate} onClose={s.close} />
                     )}
-                </Modal>
+                </PromotionModal>
             )}
         </div>
     );

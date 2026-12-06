@@ -21,10 +21,7 @@ export function UserProvider({ children }) {
 
         let active = true;
 
-        // ======================================
         // CẬP NHẬT USER KHI REFRESH THÀNH CÔNG
-        // ======================================
-
         const handleRefreshed = (event) => {
             const newToken = event.detail?.token;
 
@@ -40,10 +37,7 @@ export function UserProvider({ children }) {
             });
         };
 
-        // ======================================
         // PHIÊN ĐĂNG NHẬP HẾT HẠN
-        // ======================================
-
         const handleExpired = () => {
             setUser(null);
         };
@@ -58,10 +52,7 @@ export function UserProvider({ children }) {
             handleExpired
         );
 
-        // ======================================
         // KHÔI PHỤC PHIÊN ĐĂNG NHẬP
-        // ======================================
-
         const initializeUser = async () => {
             try {
                 setInitialized(false);

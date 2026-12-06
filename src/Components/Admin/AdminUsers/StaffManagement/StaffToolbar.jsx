@@ -29,13 +29,13 @@ return (
                             <input
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
-                                placeholder="Tìm tên, email, số điện thoại..."
+                                placeholder="Tìm tên, email, SĐT, chức vụ..."
                                 className="w-full rounded-xl border border-slate-200 py-3 pl-11 pr-10 text-sm outline-none transition focus:border-orange-400 focus:ring-4 focus:ring-orange-50"
                             />
 
                             {search && (
                                 <button
-                                    onClick={() => setSearch('')}
+                                    aria-label="Xóa tìm kiếm" onClick={() => setSearch('')}
                                     className="absolute right-3 top-3.5 text-slate-400 hover:text-slate-700"
                                 >
                                     <X size={17} />
@@ -44,7 +44,7 @@ return (
                         </div>
 
                         <select
-                            value={statusFilter}
+                            aria-label="Lọc trạng thái tài khoản" value={statusFilter}
                             onChange={(event) => setStatusFilter(event.target.value)}
                             className="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600 outline-none focus:border-orange-400"
                         >

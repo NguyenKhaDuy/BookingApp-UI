@@ -1,21 +1,19 @@
-import React from 'react';
 import { Eye } from 'lucide-react';
-import avatarDefault from '../../../assets/default-avatar.jpg';
-import { imageSrc, display, statusStyle, statusText, accountOf } from './technicianUtils';
-import AccountBadge from './AccountBadge';
+import { imageSrc, avatarDefault, display, statusStyle, statusText, accountOf } from './technicianUtils.js';
+import AccountBadge from './AccountBadge.jsx';
+
 export default function TechnicianRow({ t, openDetail }) {
     return (
-        <tr key={t.id_user} className="hover:bg-orange-50/30">
+        <tr key={t.id_user} className="transition-colors hover:bg-orange-50/40">
             <td className="p-3">
                 <div className="flex items-center gap-2">
                     <img
                         src={imageSrc(t.avatarBase64)}
                         onError={(e) => {
-                            if (e.currentTarget.getAttribute('src') !== avatarDefault)
-                                e.currentTarget.src = avatarDefault;
+                            if (e.currentTarget.getAttribute('src') !== avatarDefault) e.currentTarget.src = avatarDefault;
                         }}
                         alt="Avatar"
-                        className="h-10 w-10 shrink-0 rounded-full object-cover"
+                        className="h-11 w-11 shrink-0 rounded-xl border border-slate-200 object-cover"
                     />
                     <div className="min-w-0">
                         <p className="break-words font-semibold text-slate-800">{display(t.full_name)}</p>
@@ -51,7 +49,7 @@ export default function TechnicianRow({ t, openDetail }) {
                         title="Xem chi tiết"
                         aria-label="Xem chi tiết"
                         onClick={() => openDetail(t)}
-                        className="rounded-lg bg-orange-50 p-1.5 text-orange-600 hover:bg-orange-100"
+                        className="rounded-lg bg-orange-50 p-2 text-orange-600 hover:bg-orange-100"
                     >
                         <Eye size={16} />
                     </button>

@@ -5,11 +5,10 @@ export const STATUS = {
     LOCKED: 'Đã khóa',
     SUSPENDED: 'Tạm đình chỉ',
 };
-export const dateInput = (value) => {
-    if (!value) return '';
-    if (Array.isArray(value))
-        return `${value[0]}-${String(value[1]).padStart(2, '0')}-${String(value[2]).padStart(2, '0')}`;
-    const s = String(value);
+export const dateInput = (v) => {
+    if (!v) return '';
+    if (Array.isArray(v)) return `${v[0]}-${String(v[1]).padStart(2, '0')}-${String(v[2]).padStart(2, '0')}`;
+    const s = String(v);
     if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
     const m = s.match(/^(\d{2})[-/](\d{2})[-/](\d{4})/);
     return m ? `${m[3]}-${m[2]}-${m[1]}` : '';
@@ -27,4 +26,4 @@ export const avatarSrc = (v) =>
     !v ? avatarDefault : /^(data:|https?:|blob:)/i.test(v) ? v : `data:image/jpeg;base64,${v}`;
 export const errorText = (e) => e.response?.data?.message || e.response?.data?.detail || e.message || 'Có lỗi xảy ra';
 export const fieldClass =
-    'w-full min-w-0 rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm text-slate-800 outline-none transition focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-600';
+    'w-full min-w-0 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:bg-slate-50 disabled:text-slate-600';

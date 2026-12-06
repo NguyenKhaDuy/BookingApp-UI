@@ -1,56 +1,60 @@
 import React from 'react';
-import { Eye, Edit3, Trash2 } from 'lucide-react';
+import { Eye, Edit3, Trash2, Bell } from 'lucide-react';
 import NotificationTypeBadge from './NotificationTypeBadge.jsx';
-
-export default function NotificationRow({ item, selectNotification, setDetail, openEdit, handleDelete }) {
+export default function NotificationRow({
+    item,
+    selectNotification,
+    setDetail,
+    openEdit,
+    handleDelete,
+    loading,
+    form,
+}) {
     return (
         <tr
-            key={item.id_notify}
-            className="cursor-pointer border-t transition hover:bg-orange-50"
-            onClick={() => selectNotification(item)}
+            className={`border-t border-slate-100 hover:bg-orange-50/50 ${form.id_notifi === item.id_notify ? 'bg-orange-50' : ''}`}
         >
-            <td className="p-3">{item.title}</td>
-            <td className="max-w-[240px] overflow-hidden text-ellipsis whitespace-nowrap p-3">{item.message}</td>
-            <td className="p-3">
+            <td className="p-4">
+                <button
+                    disabled={loading}
+                    onClick={() => selectNotification(item)}
+                    className="flex items-center gap-3 text-left font-semibold text-slate-800"
+                >
+                    <span className="rounded-lg bg-orange-50 p-2 text-orange-600">
+                        <Bell size={18} />
+                    </span>
+                    <span className="break-words">{item.title}</span>
+                </button>
+            </td>
+            <td className="max-w-[260px] p-4">
+                <p className="line-clamp-2 break-words text-slate-600">{item.message}</p>
+            </td>
+            <td className="p-4">
                 <NotificationTypeBadge t={item.type} />
             </td>
-            <td className="max-w-[180px] p-3">
-                <p className="break-words font-medium">{item.staffName || 'Chưa có thông tin'}</p>
-                <p className="break-all text-xs text-gray-500">{item.idStaff || '—'}</p>
+            <td className="max-w-[180px] p-4">
+                <p className="font-medium">{item.staffName || '—'}</p>
+                <p className="break-all text-xs text-slate-400">{item.idStaff || '—'}</p>
             </td>
-            <td className="p-3">{item.created_at}</td>
-
-            <td className="p-3">
-                <div className="flex flex-wrap justify-center gap-2">
-                    <button
-                        title="Xem chi tiết"
-                        aria-label="Xem chi tiết"
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            setDetail(item);
-                        }}
-                        className="rounded-md p-2 text-blue-600 hover:bg-blue-50"
-                    >
-                        <Eye size={18} />
-                    </button>
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            openEdit(item);
-                        }}
-                        className="rounded-md p-2 text-orange-600 hover:bg-orange-50"
-                    >
-                        <Edit3 size={18} />
-                    </button>
-                    <button
-                        onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(item.id_notify);
-                        }}
-                        className="rounded-md p-2 text-red-500 hover:bg-red-50"
-                    >
-                        <Trash2 size={18} />
-                    </button>
+            <td className="p-4 text-slate-600">{item.created_at || '—'}</td>
+            <td className="p-4">
+                <div className="flex justify-center gap-2">
+                    {[
+                        [Eye, 'Xem chi tiết', () => setDetail(item), 'bg-orange-50 text-orange-600'],
+                        [Edit3, 'Chỉnh sửa', () => openEdit(item), 'bg-blue-50 text-blue-600'],
+                        [Trash2, 'Xóa', () => handleDelete(item.id_notify), 'bg-red-50 text-red-600'],
+                    ].map(([Icon, label, action, color]) => (
+                        <button
+                            key={label}
+                            disabled={loading}
+                            title={label}
+                            aria-label={label}
+                            onClick={action}
+                            className={`rounded-lg p-2 ${color}`}
+                        >
+                            <Icon size={17} />
+                        </button>
+                    ))}
                 </div>
             </td>
         </tr>

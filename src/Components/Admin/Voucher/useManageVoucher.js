@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useToast } from '../../../Context/ToastContext';
 import { request, base, list, err, statuses } from './voucherUtils';
 export default function useManageVoucher() {
     const { showToast } = useToast();
+    const lock = useRef(false);
     const [items, setItems] = useState([]),
         [page, setPage] = useState(1),
         [pages, setPages] = useState(0),
@@ -12,7 +13,10 @@ export default function useManageVoucher() {
         [search, setSearch] = useState(''),
         [filter, setFilter] = useState('ALL'),
         [modal, setModal] = useState(null),
-        [busy, setBusy] = useState(false);
+        [busy, setBusy] = useState(false),
+        [statusOptions, setStatusOptions] = useState([]),
+        [statusLoading, setStatusLoading] = useState(true),
+        [statusError, setStatusError] = useState('');
     useEffect(() => {
         const c = new AbortController();
         setLoading(true);
@@ -20,8 +24,9 @@ export default function useManageVoucher() {
         request
             .get(`${base}/voucher`, { params: { pageNo: page }, signal: c.signal })
             .then((r) => {
+                if (c.signal.aborted) return;
                 setItems(list(r));
-                const n = Number(r.data.total_page || 0);
+                const n = Math.max(0, Number(r.data.total_page) || 0);
                 setPages(n);
                 if (page > Math.max(1, n)) setPage(Math.max(1, n));
             })
@@ -29,6 +34,7 @@ export default function useManageVoucher() {
                 if (!c.signal.aborted) {
                     setError(err(e));
                     setItems([]);
+                    setPages(0);
                 }
             })
             .finally(() => {
@@ -36,9 +42,6 @@ export default function useManageVoucher() {
             });
         return () => c.abort();
     }, [page, revision]);
-    const [statusOptions, setStatusOptions] = useState([]);
-    const [statusLoading, setStatusLoading] = useState(true);
-    const [statusError, setStatusError] = useState('');
     useEffect(() => {
         const c = new AbortController();
         setStatusLoading(true);
@@ -46,19 +49,19 @@ export default function useManageVoucher() {
         request
             .get(`${base}/status/voucher`, { signal: c.signal })
             .then((r) => {
-                const values = list(r);
-                if (!values.length || !values.every((v) => typeof v === 'string'))
-                    throw new Error('Danh sách trạng thái voucher không hợp lệ');
+                const a = list(r);
+                if (!a.length || !a.every((x) => typeof x === 'string'))
+                    throw new Error('Danh sách trạng thái không hợp lệ');
                 if (!c.signal.aborted) {
-                    setStatusOptions([...new Set(values)]);
-                    setFilter((f) => (f === 'ALL' || values.includes(f) ? f : 'ALL'));
+                    setStatusOptions([...new Set(a)]);
+                    setFilter((f) => (f === 'ALL' || a.includes(f) ? f : 'ALL'));
                 }
             })
             .catch((e) => {
                 if (!c.signal.aborted) {
+                    setStatusError(err(e));
                     setStatusOptions([]);
                     setFilter('ALL');
-                    setStatusError(err(e));
                 }
             })
             .finally(() => {
@@ -67,19 +70,33 @@ export default function useManageVoucher() {
         return () => c.abort();
     }, [revision]);
     const open = (type, item) => {
-        setModal({ type, item });
+        if (!lock.current) setModal({ type, item });
     };
     const close = () => {
-        if (!busy) setModal(null);
+        if (!lock.current) setModal(null);
     };
     const save = async (payload) => {
-        if (busy) return;
+        if (lock.current || !modal) return;
+        lock.current = true;
         setBusy(true);
         try {
-            if (modal.type === 'add') await request.post(`${base}/voucher`, payload);
-            else if (modal.type === 'edit') await request.put(`${base}/voucher`, payload);
-            else if (modal.type === 'send') await request.post(`${base}/send/voucher`, payload);
-            else await request.delete(`${base}/voucher/id=${encodeURIComponent(modal.item.idVoucher)}`);
+            switch (modal.type) {
+                case 'add':
+                    await request.post(`${base}/voucher`, payload);
+                    break;
+                case 'edit':
+                    await request.put(`${base}/voucher`, payload);
+                    break;
+                case 'send':
+                    await request.post(`${base}/send/voucher`, payload);
+                    break;
+                case 'delete':
+                    if (modal.item?.idVoucher == null) throw new Error('Thiếu ID voucher');
+                    await request.delete(`${base}/voucher/id=${encodeURIComponent(modal.item.idVoucher)}`);
+                    break;
+                default:
+                    throw new Error('Thao tác không hợp lệ');
+            }
             showToast(
                 {
                     add: 'Tạo voucher thành công',
@@ -90,10 +107,12 @@ export default function useManageVoucher() {
                 'success',
             );
             setModal(null);
+            if (modal.type === 'delete' && items.length === 1 && page > 1) setPage((p) => p - 1);
             refresh((n) => n + 1);
         } catch (e) {
             showToast(err(e), 'error');
         } finally {
+            lock.current = false;
             setBusy(false);
         }
     };
@@ -114,5 +133,28 @@ export default function useManageVoucher() {
             statuses[k]?.[1] || 'slate',
         ]),
     ];
- return { items, page, setPage, pages, revision, refresh, loading, error, search, setSearch, filter, setFilter, modal, busy, statusOptions, statusLoading, statusError, open, close, save, filtered, stats };
+    return {
+        items,
+        page,
+        setPage,
+        pages,
+        revision,
+        refresh,
+        loading,
+        error,
+        search,
+        setSearch,
+        filter,
+        setFilter,
+        modal,
+        busy,
+        statusOptions,
+        statusLoading,
+        statusError,
+        open,
+        close,
+        save,
+        filtered,
+        stats,
+    };
 }

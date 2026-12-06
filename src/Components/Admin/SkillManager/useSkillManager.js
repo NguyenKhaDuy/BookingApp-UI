@@ -1,244 +1,132 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-
 export default function useSkillManager() {
     const { showToast } = useToast();
-
-    const [skills, setSkills] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-    const [modalOpen, setModalOpen] = useState(false);
-    const [editData, setEditData] = useState(null);
-    const [skillName, setSkillName] = useState('');
-
-    const [page, setPage] = useState(0);
-    const [totalPages, setTotalPages] = useState(0);
-
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [deleteId, setDeleteId] = useState(null);
-
-    // ==========================================
-    // LẤY DANH SÁCH KỸ NĂNG
-    // ==========================================
-
-    const loadData = async (pageIndex = 0, signal) => {
+    const [skills, setSkills] = useState([]),
+        [loading, setLoading] = useState(true),
+        [busy, setBusy] = useState(false),
+        [error, setError] = useState(''),
+        [search, setSearch] = useState('');
+    const [modalOpen, setModalOpen] = useState(false),
+        [editData, setEditData] = useState(null),
+        [skillName, setSkillName] = useState(''),
+        [confirmOpen, setConfirmOpen] = useState(false),
+        [deleteId, setDeleteId] = useState(null),
+        [page, setPage] = useState(0),
+        [totalPages, setTotalPages] = useState(0);
+    const request = useRef(null),
+        lock = useRef(false);
+    const loadData = async (pageIndex = 0) => {
+        request.current?.abort();
+        const c = new AbortController();
+        request.current = c;
+        setLoading(true);
+        setError('');
         try {
-            setLoading(true);
-
-            const res = await apiClient.get('/admin/skill/', {
-                params: {
-                    pageNo: pageIndex + 1,
-                },
-                signal,
-            });
-
-            if (signal?.aborted) return;
-
+            const res = await apiClient.get('/admin/skill/', { params: { pageNo: pageIndex + 1 }, signal: c.signal });
+            if (c.signal.aborted) return;
             const json = res.data;
-
-            setSkills(
-                Array.isArray(json?.data) ? json.data : []
-            );
-
-            setTotalPages(
-                Number(json?.total_page) || 0
-            );
-
+            setSkills(Array.isArray(json?.data) ? json.data : []);
+            setTotalPages(Math.max(0, Number(json?.total_page) || 0));
             setPage(pageIndex);
-        } catch (error) {
-            if (
-                signal?.aborted ||
-                error.code === 'ERR_CANCELED'
-            ) {
-                return;
-            }
-
-            console.error('LOAD SKILL ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Không thể tải dữ liệu kỹ năng!',
-                'error'
-            );
+        } catch (e) {
+            if (c.signal.aborted || e.code === 'ERR_CANCELED') return;
+            const msg = e.response?.data?.message || 'Không thể tải dữ liệu kỹ năng!';
+            setError(msg);
+            setSkills([]);
+            showToast(msg, 'error');
         } finally {
-            if (!signal?.aborted) {
-                setLoading(false);
-            }
+            if (!c.signal.aborted) setLoading(false);
         }
     };
-
-    // ==========================================
-    // KHỞI TẠO DỮ LIỆU
-    // ==========================================
-
     useEffect(() => {
-        const controller = new AbortController();
-
-        loadData(0, controller.signal);
-
-        return () => controller.abort();
+        loadData();
+        return () => request.current?.abort();
     }, []);
-
-    // ==========================================
-    // MỞ MODAL THÊM KỸ NĂNG
-    // ==========================================
-
     const openAdd = () => {
         setEditData(null);
         setSkillName('');
         setModalOpen(true);
     };
-
-    // ==========================================
-    // MỞ MODAL CẬP NHẬT KỸ NĂNG
-    // ==========================================
-
     const openEdit = (item) => {
         setEditData(item);
         setSkillName(item.skill_name || '');
         setModalOpen(true);
     };
-
-    // ==========================================
-    // THÊM / CẬP NHẬT KỸ NĂNG
-    // ==========================================
-
     const saveModal = async () => {
-        if (loading) return;
-
+        if (lock.current || loading) return;
         if (!skillName.trim()) {
-            showToast(
-                'Tên kỹ năng không được để trống!',
-                'error'
-            );
+            showToast('Tên kỹ năng không được để trống!', 'error');
             return;
         }
-
-        const payload = {
-            id_skill: editData?.id_skill,
-            skill_name: skillName.trim(),
-        };
-
+        const payload = { id_skill: editData?.id_skill, skill_name: skillName.trim() };
+        lock.current = true;
+        setBusy(true);
         try {
-            setLoading(true);
-
-            if (editData) {
-                await apiClient.put(
-                    '/admin/skill/',
-                    payload
-                );
-            } else {
-                await apiClient.post(
-                    '/admin/skill/',
-                    payload
-                );
-            }
-
-            showToast(
-                editData
-                    ? 'Cập nhật thành công!'
-                    : 'Thêm mới thành công!',
-                'success'
-            );
-
+            if (editData) await apiClient.put('/admin/skill/', payload);
+            else await apiClient.post('/admin/skill/', payload);
+            showToast(editData ? 'Cập nhật thành công!' : 'Thêm mới thành công!', 'success');
             setModalOpen(false);
-
             await loadData(page);
-        } catch (error) {
-            console.error('SAVE SKILL ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Lưu thất bại!',
-                'error'
-            );
+        } catch (e) {
+            showToast(e.response?.data?.message || 'Lưu thất bại!', 'error');
         } finally {
-            setLoading(false);
+            lock.current = false;
+            setBusy(false);
         }
     };
-
-    // ==========================================
-    // MỞ MODAL XÁC NHẬN XÓA
-    // ==========================================
-
     const openDeleteConfirm = (id) => {
         setDeleteId(id);
         setConfirmOpen(true);
     };
-
-    // ==========================================
-    // XÓA KỸ NĂNG
-    // ==========================================
-
     const deleteSkill = async () => {
-        if (loading || deleteId == null) return;
-
+        if (lock.current || loading || deleteId == null) return;
+        lock.current = true;
+        setBusy(true);
         try {
-            setLoading(true);
-
-            await apiClient.delete(
-                `/admin/skill/id-skill=${encodeURIComponent(deleteId)}`
-            );
-
-            showToast(
-                'Xóa kỹ năng thành công!',
-                'success'
-            );
-
+            await apiClient.delete(`/admin/skill/id-skill=${encodeURIComponent(deleteId)}`);
+            showToast('Xóa kỹ năng thành công!', 'success');
             setConfirmOpen(false);
             setDeleteId(null);
-
-            // Quay về trang trước nếu xóa phần tử cuối cùng
-            const nextPage =
-                skills.length === 1 && page > 0
-                    ? page - 1
-                    : page;
-
-            await loadData(nextPage);
-        } catch (error) {
-            console.error('DELETE SKILL ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Xóa thất bại!',
-                'error'
-            );
+            await loadData(skills.length === 1 && page > 0 ? page - 1 : page);
+        } catch (e) {
+            showToast(e.response?.data?.message || 'Xóa thất bại!', 'error');
         } finally {
-            setLoading(false);
+            lock.current = false;
+            setBusy(false);
         }
     };
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+    const filtered = skills.filter((s) =>
+        [s.skill_name, s.id_skill].some((v) =>
+            String(v ?? '')
+                .toLowerCase()
+                .includes(search.trim().toLowerCase()),
+        ),
+    );
     return {
         skills,
+        filtered,
+        search,
+        setSearch,
         loading,
-
+        busy,
+        error,
         modalOpen,
         setModalOpen,
-
         editData,
-
         skillName,
         setSkillName,
-
-        page,
-        totalPages,
-
         confirmOpen,
         setConfirmOpen,
-
+        page,
+        totalPages,
         loadData,
-
         openAdd,
         openEdit,
-
         saveModal,
-
         openDeleteConfirm,
         deleteSkill,
+        deleteTarget: skills.find((s) => s.id_skill === deleteId),
     };
 }

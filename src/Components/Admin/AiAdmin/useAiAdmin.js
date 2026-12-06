@@ -13,15 +13,13 @@ export default function useAiAdmin() {
     const [filter, setFilter] = useState('');
     const [form, setForm] = useState(null);
     const [editing, setEditing] = useState(null);
+    const [loading, setLoading] = useState(false);
     const [busy, setBusy] = useState(false);
     const [notice, setNotice] = useState('');
     const [testText, setTestText] = useState('');
     const [testResult, setTestResult] = useState(null);
 
-    // ==========================================
     // XỬ LÝ THÔNG BÁO LỖI
-    // ==========================================
-
     const getErrorMessage = (error) => {
         const data = error.response?.data;
 
@@ -37,11 +35,9 @@ export default function useAiAdmin() {
         return status ? `${status}: ${detail}` : detail;
     };
 
-    // ==========================================
     // TẢI DỮ LIỆU AI
-    // ==========================================
-
     const reload = useCallback(async () => {
+        setLoading(true);
         try {
             const [i, e, k, s] = await Promise.all([
                 apiClient.get(`${AI_PATH}/intents`),
@@ -58,6 +54,8 @@ export default function useAiAdmin() {
             setNotice('');
         } catch (err) {
             setNotice(getErrorMessage(err));
+        } finally {
+            setLoading(false);
         }
     }, []);
 
@@ -65,10 +63,7 @@ export default function useAiAdmin() {
         reload();
     }, [reload]);
 
-    // ==========================================
     // MỞ FORM THÊM / CẬP NHẬT
-    // ==========================================
-
     const openForm = (item = null) => {
         setEditing(item);
 
@@ -78,30 +73,22 @@ export default function useAiAdmin() {
                 : {
                       ...empty[tab],
                       intentId: intents[0]?.id || '',
-                  }
+                  },
         );
     };
 
-    // ==========================================
     // THÊM / CẬP NHẬT DỮ LIỆU
-    // ==========================================
-
     const save = async () => {
         if (!form || busy) return;
 
         const idUser = getCurrentUserId();
 
         if (!idUser) {
-            setNotice(
-                'Không tìm thấy ID người dùng đang đăng nhập. Vui lòng đăng nhập lại.'
-            );
+            setNotice('Không tìm thấy ID người dùng đang đăng nhập. Vui lòng đăng nhập lại.');
             return;
         }
 
-        if (
-            ['examples', 'knowledge'].includes(tab) &&
-            !String(form.intentId ?? '').trim()
-        ) {
+        if (['examples', 'knowledge'].includes(tab) && !String(form.intentId ?? '').trim()) {
             setNotice('Vui lòng chọn Intent.');
             return;
         }
@@ -140,15 +127,9 @@ export default function useAiAdmin() {
             };
 
             if (editing) {
-                await apiClient.put(
-                    `${AI_PATH}/${tab}/${editing.id}`,
-                    requestBody
-                );
+                await apiClient.put(`${AI_PATH}/${tab}/${editing.id}`, requestBody);
             } else {
-                await apiClient.post(
-                    `${AI_PATH}/${tab}`,
-                    requestBody
-                );
+                await apiClient.post(`${AI_PATH}/${tab}`, requestBody);
             }
 
             setForm(null);
@@ -162,23 +143,16 @@ export default function useAiAdmin() {
         }
     };
 
-    // ==========================================
     // THAY ĐỔI TRẠNG THÁI
-    // ==========================================
-
     const changeStatus = async (section, item) => {
         setBusy(true);
 
         try {
-            await apiClient.patch(
-                `${AI_PATH}/${section}/${item.id}/status`,
-                null,
-                {
-                    params: {
-                        enabled: !item.enabled,
-                    },
-                }
-            );
+            await apiClient.patch(`${AI_PATH}/${section}/${item.id}/status`, null, {
+                params: {
+                    enabled: !item.enabled,
+                },
+            });
 
             await reload();
         } catch (err) {
@@ -188,19 +162,14 @@ export default function useAiAdmin() {
         }
     };
 
-    // ==========================================
     // DUYỆT CÂU HỎI MẪU
-    // ==========================================
-
     const approve = async (item) => {
         if (busy || item.verified || !item.id) return;
 
         const idUser = getCurrentUserId();
 
         if (!idUser) {
-            setNotice(
-                'Không tìm thấy ID người dùng. Vui lòng đăng nhập lại.'
-            );
+            setNotice('Không tìm thấy ID người dùng. Vui lòng đăng nhập lại.');
             return;
         }
 
@@ -208,10 +177,8 @@ export default function useAiAdmin() {
 
         try {
             await apiClient.patch(
-                `${AI_PATH}/examples/${encodeURIComponent(
-                    item.id
-                )}/approve/staffid=${encodeURIComponent(idUser)}`,
-                null
+                `${AI_PATH}/examples/${encodeURIComponent(item.id)}/approve/staffid=${encodeURIComponent(idUser)}`,
+                null,
             );
 
             await reload();
@@ -222,10 +189,7 @@ export default function useAiAdmin() {
         }
     };
 
-    // ==========================================
     // XÓA DỮ LIỆU
-    // ==========================================
-
     const remove = async (section, item) => {
         if (!window.confirm(`Xóa ${section} #${item.id}?`)) {
             return;
@@ -234,9 +198,7 @@ export default function useAiAdmin() {
         setBusy(true);
 
         try {
-            await apiClient.delete(
-                `${AI_PATH}/${section}/${item.id}`
-            );
+            await apiClient.delete(`${AI_PATH}/${section}/${item.id}`);
 
             await reload();
         } catch (err) {
@@ -246,21 +208,17 @@ export default function useAiAdmin() {
         }
     };
 
-    // ==========================================
     // KIỂM THỬ AI
-    // ==========================================
-
     const runTest = async () => {
+        if (busy || !testText.trim()) return;
+        setTestResult(null);
         setBusy(true);
 
         try {
-            const response = await apiClient.post(
-                `${AI_PATH}/test`,
-                {
-                    message: testText,
-                    context: '{}',
-                }
-            );
+            const response = await apiClient.post(`${AI_PATH}/test`, {
+                message: testText,
+                context: '{}',
+            });
 
             setTestResult(response.data);
         } catch (err) {
@@ -269,27 +227,10 @@ export default function useAiAdmin() {
             setBusy(false);
         }
     };
-
-    // ==========================================
     // TÌM KIẾM VÀ LỌC DỮ LIỆU
-    // ==========================================
+    const current = tab === 'intents' ? intents : tab === 'examples' ? examples : knowledge;
 
-    const current =
-        tab === 'intents'
-            ? intents
-            : tab === 'examples'
-              ? examples
-              : knowledge;
-
-    const filtered = current.filter((x) =>
-        JSON.stringify(x)
-            .toLowerCase()
-            .includes(filter.toLowerCase())
-    );
-
-    // ==========================================
-    // RETURN
-    // ==========================================
+    const filtered = current.filter((x) => JSON.stringify(x).toLowerCase().includes(filter.toLowerCase()));
 
     return {
         tab,
@@ -306,6 +247,7 @@ export default function useAiAdmin() {
         editing,
 
         busy,
+        loading,
 
         notice,
         setNotice,

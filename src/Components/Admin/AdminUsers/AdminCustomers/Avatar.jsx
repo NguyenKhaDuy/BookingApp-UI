@@ -10,7 +10,7 @@ export default function Avatar({ customer, large = false }) {
             onError={(e) => {
                 if (e.currentTarget.getAttribute('src') !== avatarDefault) e.currentTarget.src = avatarDefault;
             }}
-            className={`${large ? 'h-20 w-20' : 'h-10 w-10'} shrink-0 rounded-full border border-slate-200 object-cover`}
+            className={`${large ? 'h-20 w-20' : 'h-11 w-11'} shrink-0 rounded-full border-2 border-white bg-orange-50 object-cover ring-1 ring-slate-200`}
         />
     );
 }

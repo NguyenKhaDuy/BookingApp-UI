@@ -17,18 +17,18 @@ export default function StaffTable({ staffs, staffStatuses, loading, onView, onE
 
     return (
         <div className="w-full min-w-0 max-w-full overflow-x-auto">
-            <table className="w-full min-w-[900px] table-fixed text-left">
+            <table className="w-full min-w-[1180px] table-fixed text-left">
                 <colgroup>
-                    {['16%', '18%', '13%', '10%', '10%', '13%', '10%', '10%'].map((width, index) => (
+                    {['17%', '18%', '13%', '10%', '9%', '12%', '11%', '10%'].map((width, index) => (
                         <col key={index} style={{ width }} />
                     ))}
                 </colgroup>
-                <thead className="border-y border-slate-100 bg-slate-50">
+                <thead className="border-y border-slate-100 bg-slate-50/80">
                     <tr>
                         {columns.map((column) => (
                             <th
                                 key={column}
-                                className="break-words px-2 py-3 text-xs font-bold uppercase tracking-wide text-slate-500"
+                                className="break-words px-3 py-4 text-xs font-semibold uppercase tracking-wide text-slate-500"
                             >
                                 {column}
                             </th>

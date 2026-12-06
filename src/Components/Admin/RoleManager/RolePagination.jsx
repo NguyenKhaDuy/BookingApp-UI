@@ -1,35 +1,46 @@
 import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-export default function RolePagination({ page, totalPages, loadData }) {
+export default function RolePagination({ page, totalPages, loadData, filtered, loading, busy }) {
+    const pages = [...new Set([0, page - 1, page, page + 1, totalPages - 1])]
+        .filter((p) => p >= 0 && p < totalPages)
+        .sort((a, b) => a - b);
+    const cls = 'rounded-lg border border-slate-200 px-3 py-2 text-sm disabled:opacity-40';
     return (
-        <div className="flex items-center justify-center gap-2 bg-white p-4">
-            <button
-                disabled={page === 0}
-                onClick={() => loadData(page - 1)}
-                className="rounded-lg border p-2 disabled:opacity-40"
-            >
-                <ChevronLeft className="h-4 w-4" />
-            </button>
-
-            {Array.from({ length: totalPages }).map((_, i) => (
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 p-4 text-sm text-slate-500">
+            <span>
+                Hiển thị {filtered.length} vai trò · Trang {totalPages ? page + 1 : 0}/{totalPages}
+            </span>
+            <div className="flex items-center gap-1">
                 <button
-                    key={i}
-                    onClick={() => loadData(i)}
-                    className={`rounded-lg border px-3 py-1 text-sm ${
-                        i === page ? 'border-orange-600 bg-orange-600 text-white' : ''
-                    }`}
+                    aria-label="Trang trước"
+                    className={cls}
+                    disabled={loading || busy || page === 0}
+                    onClick={() => loadData(page - 1)}
                 >
-                    {i + 1}
+                    <ChevronLeft size={16} />
                 </button>
-            ))}
-
-            <button
-                disabled={page >= totalPages - 1}
-                onClick={() => loadData(page + 1)}
-                className="rounded-lg border p-2 disabled:opacity-40"
-            >
-                <ChevronRight className="h-4 w-4" />
-            </button>
-        </div>
+                {pages.map((p, i) => (
+                    <React.Fragment key={p}>
+                        {i > 0 && p - pages[i - 1] > 1 && <span>…</span>}
+                        <button
+                            disabled={loading || busy}
+                            aria-current={p === page ? 'page' : undefined}
+                            className={`${cls} ${p === page ? 'border-orange-500 bg-orange-500 text-white' : 'bg-white'}`}
+                            onClick={() => loadData(p)}
+                        >
+                            {p + 1}
+                        </button>
+                    </React.Fragment>
+                ))}
+                <button
+                    aria-label="Trang sau"
+                    className={cls}
+                    disabled={loading || busy || page >= totalPages - 1}
+                    onClick={() => loadData(page + 1)}
+                >
+                    <ChevronRight size={16} />
+                </button>
+            </div>
+        </footer>
     );
 }

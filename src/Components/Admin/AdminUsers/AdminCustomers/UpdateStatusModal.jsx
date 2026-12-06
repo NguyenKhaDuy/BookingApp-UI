@@ -13,7 +13,7 @@ export default function UpdateStatusModal({
 }) {
     return (
         <div
-            className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/50 p-3"
+            className="fixed inset-0 z-[10000] flex items-center justify-center bg-slate-950/50 p-3 backdrop-blur-sm"
             onClick={() => !savingStatus && setStatusTarget(null)}
         >
             <div
@@ -21,9 +21,9 @@ export default function UpdateStatusModal({
                 aria-modal="true"
                 aria-label="Cập nhật trạng thái tài khoản"
                 onClick={(e) => e.stopPropagation()}
-                className="flex max-h-[90vh] w-full min-w-0 max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+                className="flex max-h-[90vh] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
             >
-                <div className="flex items-center gap-3 border-b border-slate-100 p-4">
+                <div className="flex items-center gap-3 border-b border-slate-100 p-5">
                     <div className="shrink-0 rounded-xl bg-orange-50 p-3 text-orange-600">
                         <ShieldCheck size={22} />
                     </div>
@@ -40,7 +40,7 @@ export default function UpdateStatusModal({
                         <X size={20} />
                     </button>
                 </div>
-                <div className="min-h-0 space-y-4 overflow-y-auto p-4">
+                <div className="min-h-0 space-y-5 overflow-y-auto p-5">
                     <div className="rounded-xl bg-slate-50 p-3">
                         <p className="mb-2 text-xs text-slate-500">Trạng thái hiện tại</p>
                         <StatusBadge status={getStatus(statusTarget)} />
@@ -50,7 +50,7 @@ export default function UpdateStatusModal({
                         {statuses.map((status) => (
                             <label
                                 key={status}
-                                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${newStatus === status ? 'border-orange-400 bg-orange-50' : 'border-slate-200'}`}
+                                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-4 transition hover:border-orange-300 ${newStatus === status ? 'border-orange-400 bg-orange-50' : 'border-slate-200'}`}
                             >
                                 <input
                                     type="radio"
@@ -68,11 +68,11 @@ export default function UpdateStatusModal({
                         ))}
                     </fieldset>
                 </div>
-                <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-slate-50 p-4">
+                <div className="flex flex-wrap justify-end gap-2 border-t border-slate-100 bg-white p-5">
                     <button
                         disabled={savingStatus}
                         onClick={() => setStatusTarget(null)}
-                        className="rounded-xl border bg-white px-4 py-2 text-sm font-semibold text-slate-600 disabled:opacity-50"
+                        className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         Hủy bỏ
                     </button>
@@ -81,7 +81,7 @@ export default function UpdateStatusModal({
                             savingStatus || !statuses.includes(newStatus) || newStatus === getStatus(statusTarget)
                         }
                         onClick={updateStatus}
-                        className="flex items-center gap-2 rounded-xl bg-orange-600 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-50"
+                        className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:cursor-not-allowed disabled:opacity-50"
                     >
                         {savingStatus ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}{' '}
                         {savingStatus ? 'Đang lưu...' : 'Lưu thay đổi'}

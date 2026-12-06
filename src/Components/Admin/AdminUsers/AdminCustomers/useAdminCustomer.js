@@ -41,8 +41,7 @@ export default function useAdminCustomer() {
                 idUser: statusTarget.id_user,
                 statusAccount: newStatus,
             });
-            const json = await res.json().catch(() => null);
-            if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
+            const json = res.data;
             const id = statusTarget.id_user;
             setCustomers((prev) => prev.map((c) => (c.id_user === id ? { ...c, statusAccount: newStatus } : c)));
             setDetail((prev) => (prev?.id_user === id ? { ...prev, statusAccount: newStatus } : prev));
@@ -50,7 +49,7 @@ export default function useAdminCustomer() {
             showToast(json?.message || 'Cập nhật trạng thái tài khoản thành công.', 'success');
             setRefresh((v) => v + 1);
         } catch (e) {
-            showToast(e.message || 'Không thể cập nhật trạng thái tài khoản.', 'error');
+            showToast(e.response?.data?.message || e.message || 'Không thể cập nhật trạng thái tài khoản.', 'error');
         } finally {
             setSavingStatus(false);
         }

@@ -1,5 +1,4 @@
 import React from 'react';
-import { btn } from './voucherUtils';
 import useManageVoucher from './useManageVoucher';
 import VoucherHeader from './VoucherHeader';
 import VoucherStats from './VoucherStats';
@@ -12,30 +11,30 @@ import Detail from './VoucherDetail';
 import SendForm from './SendVoucherForm';
 import VoucherForm from './VoucherForm';
 import DeleteVoucherModal from './DeleteVoucherModal';
+import { btn } from './voucherUtils';
 export default function ManageVoucher() {
- const state = useManageVoucher();
- const { statusError, refresh, revision, modal, close, busy, save, statusOptions, statusLoading } = state;
+    const s = useManageVoucher();
+    const { modal, statusError, refresh } = s;
     return (
-        <main className="min-h-screen min-w-0 bg-slate-50 p-4 text-slate-800 md:p-7">
-            <VoucherHeader {...state} />
-            <VoucherStats {...state} />
+        <main className="min-h-screen min-w-0 bg-slate-50 p-4 text-slate-800 md:p-6">
+            <VoucherHeader {...s} />
+            <VoucherStats {...s} />
             {statusError && (
                 <div
                     role="alert"
-                    className="mb-4 flex items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700"
+                    className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-red-50 p-4 text-sm text-red-700"
                 >
-                    <span>Không tải được trạng thái: {statusError}</span>
+                    {statusError}
                     <button className={btn} onClick={() => refresh((n) => n + 1)}>
                         Thử lại
                     </button>
                 </div>
             )}
-
-            <ServiceCustomerChart revision={revision} />
+            <ServiceCustomerChart revision={s.revision} />
             <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-                <VoucherToolbar {...state} />
-                <VoucherTable {...state} />
-                <VoucherPagination {...state} />
+                <VoucherToolbar {...s} />
+                <VoucherTable {...s} />
+                <VoucherPagination {...s} />
             </section>
             {modal && (
                 <Modal
@@ -49,25 +48,18 @@ export default function ManageVoucher() {
                         }[modal.type]
                     }
                     subtitle="Quản lý ưu đãi KingTech"
-                    close={close}
-                    busy={busy}
+                    close={s.close}
+                    busy={s.busy}
+                    compact={modal.type === 'delete'}
                 >
                     {modal.type === 'detail' ? (
-                        <Detail item={modal.item} close={close} />
+                        <Detail item={modal.item} close={s.close} />
                     ) : modal.type === 'send' ? (
-                        <SendForm item={modal.item} save={save} close={close} busy={busy} />
+                        <SendForm {...s} item={modal.item} />
                     ) : modal.type === 'delete' ? (
-                        <DeleteVoucherModal {...state} />
+                        <DeleteVoucherModal {...s} />
                     ) : (
-                        <VoucherForm
-                            item={modal.item}
-                            save={save}
-                            close={close}
-                            busy={busy}
-                            statusOptions={statusOptions}
-                            statusLoading={statusLoading}
-                            statusError={statusError}
-                        />
+                        <VoucherForm {...s} item={modal.item} />
                     )}
                 </Modal>
             )}

@@ -1,39 +1,34 @@
 import React from 'react';
 import OtpUserInfo from './OtpUserInfo';
 import OtpStatusBadge from './OtpStatusBadge';
-
-export default function OtpRow({ item, selectedKeys, toggleSelectOne }) {
-    const id = item.rowKey;
-
-    const isSelected = id != null && selectedKeys.includes(id);
-
+export default function OtpRow({ item, selectedKeys, toggleSelectOne, deleting }) {
+    const checked = selectedKeys.includes(item.rowKey);
     return (
-        <tr className={`border-b transition-colors ${isSelected ? 'bg-orange-50' : 'hover:bg-gray-50'}`}>
-            <td className="px-3 py-3 text-center">
+        <tr className={`border-b border-slate-100 ${checked ? 'bg-orange-50' : 'hover:bg-slate-50'}`}>
+            <td className="p-4 text-center">
                 <input
                     type="checkbox"
-                    checked={isSelected}
-                    onChange={() => toggleSelectOne(id)}
-                    className="h-5 w-5 cursor-pointer accent-orange-600"
+                    aria-label="Chọn OTP"
+                    checked={checked}
+                    disabled={!item.canDelete || deleting}
+                    onChange={() => toggleSelectOne(item.rowKey)}
+                    className="h-4 w-4 cursor-pointer accent-orange-500 disabled:cursor-not-allowed disabled:opacity-40"
                 />
             </td>
-
-            <td className="px-4 py-3">
+            <td className="p-4">
                 <OtpUserInfo item={item} />
             </td>
-
-            <td className="px-4 py-3 font-semibold text-gray-800">
-                {item.otp_code}
-                {!item.canDelete && <div className="text-xs text-red-600">ID không hợp lệ hoặc bị trùng</div>}
+            <td className="p-4">
+                <span className="rounded-lg bg-slate-100 px-3 py-1 font-mono font-semibold tracking-widest text-slate-700">
+                    {item.otp_code == null ? '—' : '••••••'}
+                </span>
+                {!item.canDelete && <p className="mt-2 text-xs text-red-600">ID thiếu hoặc trùng</p>}
             </td>
-
-            <td className="px-4 py-3">
+            <td className="p-4">
                 <OtpStatusBadge status={item.status} />
             </td>
-
-            <td className="px-4 py-3 text-gray-700">{item.expires_at}</td>
-
-            <td className="px-4 py-3 text-gray-700">{item.created_at}</td>
+            <td className="p-4 text-slate-600">{item.expires_at || '—'}</td>
+            <td className="p-4 text-slate-600">{item.created_at || '—'}</td>
         </tr>
     );
 }

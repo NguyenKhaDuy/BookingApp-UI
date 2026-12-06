@@ -21,19 +21,12 @@ export const empty = {
     },
 };
 
-// ==========================================
 // LẤY ID NGƯỜI DÙNG ĐANG ĐĂNG NHẬP
-// ==========================================
-
 export const getCurrentUserId = () => {
     try {
-        const user = JSON.parse(
-            localStorage.getItem('user') || 'null'
-        );
+        const user = JSON.parse(localStorage.getItem('user') || 'null');
 
-        return String(
-            user?.id_user || user?.idUser || ''
-        ).trim();
+        return String(user?.id_user || user?.idUser || '').trim();
     } catch {
         return '';
     }

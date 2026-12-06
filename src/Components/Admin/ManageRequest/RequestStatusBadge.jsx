@@ -1,14 +1,24 @@
 import React from 'react';
-const badge = (st) =>
-    ({
-        PENDING: 'bg-yellow-500',
-        RECEIVED: 'bg-blue-500',
-        COMPLETED: 'bg-green-600',
-        INCOMPLETE: 'bg-orange-500',
-        RECEIVING: 'bg-purple-600',
-        CANCEL: 'bg-red-500',
-        CLOSED: 'bg-gray-500',
-    })[st] || 'bg-gray-400';
+export const statuses = {
+    PENDING: ['Chờ xử lý', 'bg-amber-50 text-amber-700'],
+    WAITING_FOR_TECHNICIAN: ['Đang tìm thợ', 'bg-amber-50 text-amber-700'],
+    RECEIVED: ['Đã nhận', 'bg-blue-50 text-blue-700'],
+    RECEIVING: ['Đang thực hiện', 'bg-purple-50 text-purple-700'],
+    COMPLETED: ['Hoàn thành', 'bg-emerald-50 text-emerald-700'],
+    INCOMPLETE: ['Chưa hoàn thành', 'bg-orange-50 text-orange-700'],
+    CANCEL: ['Đã hủy', 'bg-red-50 text-red-700'],
+    CLOSED: ['Đã đóng', 'bg-slate-100 text-slate-600'],
+    ACCEPTED: ['Đã chấp nhận', 'bg-blue-50 text-blue-700'],
+    DONE: ['Hoàn tất', 'bg-emerald-50 text-emerald-700'],
+};
 export default function RequestStatusBadge({ status }) {
-    return <span className={`${badge(status)} rounded-full px-2 py-1 text-xs text-white`}>{status}</span>;
+    const [label, color] = statuses[status] || [status || '—', 'bg-slate-100 text-slate-600'];
+    return (
+        <span
+            title={status}
+            className={`inline-flex whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${color}`}
+        >
+            {label}
+        </span>
+    );
 }

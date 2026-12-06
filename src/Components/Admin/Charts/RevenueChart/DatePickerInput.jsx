@@ -1,26 +1,14 @@
 import React from 'react';
-
-export default function DatePickerInput({ value, onChange }) {
+export default function DatePickerInput({ value, onChange, label = 'Ngày' }) {
     return (
-        <div className="relative">
-            <input
-                type="text"
-                value={value ? value.split('-').reverse().join('/') : ''}
-                readOnly
-                placeholder="DD/MM/YYYY"
-                onClick={(e) => {
-                    const dateInput = e.currentTarget.nextElementSibling;
-                    dateInput?.showPicker?.();
-                }}
-                className="cursor-pointer rounded-xl border border-orange-500/20 bg-white/15 px-3 py-2 text-gray-100 focus:border-orange-500"
-            />
-
+        <label className="block min-w-0 flex-1">
+            <span className="mb-2 block text-sm font-medium text-slate-600">{label}</span>
             <input
                 type="date"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
-                className="absolute right-2 top-1/2 h-8 w-8 -translate-y-1/2 cursor-pointer opacity-0"
+                className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-orange-400 focus:ring-2 focus:ring-orange-100"
             />
-        </div>
+        </label>
     );
 }

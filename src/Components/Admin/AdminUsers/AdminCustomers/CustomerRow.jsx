@@ -5,9 +5,9 @@ import { getStatus } from './customerUtils.js';
 
 export default function CustomerRow({ c, openDetail, openStatus }) {
     return (
-        <tr key={c.id_user} className="hover:bg-orange-50/30">
-            <td className="px-3 py-3">
-                <div className="flex min-w-0 items-center gap-2.5">
+        <tr key={c.id_user} className="transition-colors hover:bg-orange-50/40">
+            <td className="px-5 py-4">
+                <div className="flex min-w-0 items-center gap-3">
                     <Avatar customer={c} />
                     <div className="min-w-0">
                         <p className="break-words font-semibold text-slate-800">{c.full_name || '---'}</p>
@@ -17,7 +17,7 @@ export default function CustomerRow({ c, openDetail, openStatus }) {
                     </div>
                 </div>
             </td>
-            <td className="px-3 py-3">
+            <td className="px-5 py-4">
                 <div className="flex items-start gap-1.5 text-slate-600">
                     <Mail size={14} className="mt-0.5 shrink-0 text-slate-400" />
                     <span className="min-w-0 break-all">{c.email || '---'}</span>
@@ -27,16 +27,16 @@ export default function CustomerRow({ c, openDetail, openStatus }) {
                     <span className="break-all">{c.phone_number || '---'}</span>
                 </div>
             </td>
-            <td className="px-3 py-3">
+            <td className="px-5 py-4">
                 <StatusBadge status={getStatus(c)} />
             </td>
-            <td className="px-3 py-3">
+            <td className="px-5 py-4">
                 <div className="flex flex-wrap items-center gap-1.5">
                     <button
                         title="Xem chi tiết"
                         aria-label="Xem chi tiết"
                         onClick={() => openDetail(c)}
-                        className="rounded-lg bg-orange-50 p-2 text-orange-600 hover:bg-orange-100"
+                        className="rounded-xl border border-orange-100 bg-orange-50 p-2.5 text-orange-600 transition hover:bg-orange-100"
                     >
                         <Eye size={17} />
                     </button>
@@ -44,7 +44,7 @@ export default function CustomerRow({ c, openDetail, openStatus }) {
                         title="Cập nhật trạng thái tài khoản"
                         aria-label="Cập nhật trạng thái tài khoản"
                         onClick={() => openStatus(c)}
-                        className="rounded-lg bg-blue-50 p-2 text-blue-600 hover:bg-blue-100"
+                        className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:border-orange-200 hover:text-orange-600"
                     >
                         <ShieldCheck size={17} />
                     </button>

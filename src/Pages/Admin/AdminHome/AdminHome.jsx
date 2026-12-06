@@ -23,13 +23,6 @@ import StaffManagement from '../../../Components/Admin/AdminUsers/StaffManagemen
 import AiAdminPage from '../../../Components/Admin/AiAdmin/AiAdminPage';
 
 export default function AdminHome({ active }) {
-    const aiTabs = {
-        'ai-intents': 'intents',
-        'ai-examples': 'examples',
-        'ai-knowledge': 'knowledge',
-    };
-
-    const selectedAiTab = aiTabs[active];
 
     return (
         <>
@@ -42,11 +35,8 @@ export default function AdminHome({ active }) {
             {active === 'users-staff' && <StaffManagement />}
 
             {/* Quản lý AI */}
-            {selectedAiTab && (
-                <AiAdminPage
-                    key={selectedAiTab}
-                    initialTab={selectedAiTab}
-                />
+            {active === 'manage-ai' && (
+                <AiAdminPage />
             )}
 
             {/* Các chức năng quản lý khác */}

@@ -1,29 +1,72 @@
-import React from 'react';
-
-export default function SkillFormModal({ editData, skillName, setSkillName, setModalOpen, saveModal }) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-            <div className="animate-scaleIn w-[400px] rounded-xl bg-white p-5 shadow">
-                <h3 className="mb-3 text-lg font-semibold">{editData ? 'Sửa kỹ năng' : 'Thêm kỹ năng'}</h3>
-
-                <div className="flex flex-col gap-3">
-                    <input
-                        className="rounded-xl border border-gray-300 p-3 outline-orange-500"
-                        placeholder="Tên kỹ năng"
-                        value={skillName}
-                        onChange={(e) => setSkillName(e.target.value)}
-                    />
-                </div>
-
-                <div className="mt-4 flex justify-end gap-2">
-                    <button onClick={() => setModalOpen(false)} className="rounded-lg border px-4 py-2">
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Wrench, X, Loader2 } from 'lucide-react';
+export default function SkillFormModal(s) {
+    const { editData, skillName, setSkillName, setModalOpen, saveModal, busy } = s;
+    const close = () => {
+        if (!busy) setModalOpen(false);
+    };
+    useEffect(() => {
+        const old = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const key = (e) => {
+            if (e.key === 'Escape' && !busy) setModalOpen(false);
+        };
+        document.addEventListener('keydown', key);
+        return () => {
+            document.body.style.overflow = old;
+            document.removeEventListener('keydown', key);
+        };
+    }, [busy, setModalOpen]);
+    return createPortal(
+        <div onClick={close} className="fixed inset-0 z-[9999] !m-0 flex items-center justify-center bg-black/50 p-4">
+            <form
+                role="dialog"
+                aria-modal="true"
+                aria-label="Thông tin kỹ năng"
+                onClick={(e) => e.stopPropagation()}
+                onSubmit={(e) => {
+                    e.preventDefault();
+                    saveModal();
+                }}
+                className="flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-xl"
+            >
+                <header className="flex shrink-0 items-center gap-3 border-b p-5">
+                    <div className="rounded-xl bg-orange-50 p-3 text-orange-500">
+                        <Wrench size={24} />
+                    </div>
+                    <h2 className="flex-1 text-lg font-bold">{editData ? 'Cập nhật kỹ năng' : 'Thêm kỹ năng'}</h2>
+                    <button type="button" disabled={busy} onClick={close} aria-label="Đóng">
+                        <X size={22} />
+                    </button>
+                </header>
+                <fieldset disabled={busy} className="min-h-0 space-y-5 overflow-y-auto p-5">
+                    <label className="block text-sm font-medium">
+                        Tên kỹ năng *
+                        <input
+                            required
+                            autoFocus
+                            value={skillName}
+                            onChange={(e) => setSkillName(e.target.value)}
+                            placeholder="Nhập tên kỹ năng"
+                            className="mt-2 w-full rounded-xl border bg-slate-50 p-3 outline-none focus:border-orange-500"
+                        />
+                    </label>
+                </fieldset>
+                <footer className="flex shrink-0 justify-end gap-3 border-t p-4">
+                    <button type="button" disabled={busy} onClick={close} className="rounded-xl border px-4 py-2.5">
                         Hủy
                     </button>
-                    <button onClick={saveModal} className="rounded-lg bg-orange-600 px-4 py-2 text-white">
-                        Lưu
+                    <button
+                        disabled={busy || !skillName.trim()}
+                        className="flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-white disabled:opacity-50"
+                    >
+                        {busy && <Loader2 size={16} className="animate-spin" />}
+                        {busy ? 'Đang lưu...' : 'Lưu kỹ năng'}
                     </button>
-                </div>
-            </div>
-        </div>
+                </footer>
+            </form>
+        </div>,
+        document.body,
     );
 }

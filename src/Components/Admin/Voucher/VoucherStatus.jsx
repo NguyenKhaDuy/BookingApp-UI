@@ -1,4 +1,4 @@
-import React from "react";
+import React from 'react';
 import { colors, statuses } from './voucherUtils';
 export default function VoucherStatus({ value }) {
     return (

@@ -8,7 +8,7 @@ export default function StatusBadge({ status }) {
     };
     return (
         <span
-            className={`inline-flex max-w-full items-center gap-1 whitespace-normal break-words rounded-lg border px-1.5 py-1 text-xs font-semibold ${styles[status] || styles.INACTIVE}`}
+            className={`inline-flex max-w-full items-center gap-1 whitespace-normal break-words rounded-full border px-2.5 py-1 text-xs font-semibold ${styles[status] || styles.INACTIVE}`}
         >
             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />
             {getStatusLabel(status)}

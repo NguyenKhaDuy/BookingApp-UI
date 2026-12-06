@@ -1,240 +1,150 @@
 import { useEffect, useState } from 'react';
 import apiClient from '../../../../utils/apiClient';
-
-import {
-    REQUIRED_STATUSES,
-    normalizeStatus,
-    getResponseData,
-} from './orderChartUtils.js';
-
+import { REQUIRED_STATUSES, normalizeStatus, getResponseData, formatDate } from './orderChartUtils.js';
+const now = new Date();
+const localDate = () => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const errorMessage = (e) => e.response?.data?.message || e.message || 'Không thể tải dữ liệu.';
 export default function useOrderChart() {
     const [mode, setMode] = useState('DAY');
     const [data, setData] = useState([]);
     const [loading, setLoading] = useState(false);
-
-    const [dateFrom, setDateFrom] = useState('');
-    const [dateTo, setDateTo] = useState('');
-    const [month, setMonth] = useState('');
-    const [year, setYear] = useState('');
-
+    const [dateFrom, setDateFrom] = useState(localDate);
+    const [dateTo, setDateTo] = useState(localDate);
+    const [month, setMonth] = useState(String(now.getMonth() + 1).padStart(2, '0'));
+    const [year, setYear] = useState(String(now.getFullYear()));
     const [statusList, setStatusList] = useState([]);
     const [statusId, setStatusId] = useState('');
     const [loadingStatus, setLoadingStatus] = useState(true);
-
-    // ==========================================
-    // KHỞI TẠO NGÀY HIỆN TẠI
-    // ==========================================
-
-    useEffect(() => {
-        const today = new Date();
-
-        const yyyy = today.getFullYear();
-        const mm = String(today.getMonth() + 1).padStart(2, '0');
-        const dd = String(today.getDate()).padStart(2, '0');
-
-        setDateFrom(`${yyyy}-${mm}-${dd}`);
-        setDateTo(`${yyyy}-${mm}-${dd}`);
-        setMonth(mm);
-        setYear(String(yyyy));
-    }, []);
-
-    // ==========================================
-    // LẤY DANH SÁCH TRẠNG THÁI
-    // ==========================================
-
+    const [statusError, setStatusError] = useState('');
+    const [error, setError] = useState('');
+    const [revision, setRevision] = useState(0);
+    const [statusRevision, setStatusRevision] = useState(0);
+    const reload = () => {
+        if (statusError || !statusId) {
+            setStatusRevision((v) => v + 1);
+        } else {
+            setRevision((v) => v + 1);
+        }
+    };
     useEffect(() => {
         const controller = new AbortController();
-
-        const fetchStatuses = async () => {
+        setLoadingStatus(true);
+        setStatusError('');
+        (async () => {
             try {
-                setLoadingStatus(true);
-
-                const res = await apiClient.get('/status/', {
-                    signal: controller.signal,
-                });
-
+                const res = await apiClient.get('/status/', { signal: controller.signal });
                 if (controller.signal.aborted) return;
-
-                const statuses = getResponseData(res);
-
-                const requiredStatuses = statuses.filter((item) =>
-                    REQUIRED_STATUSES.includes(
-                        normalizeStatus(item.nameStatus)
-                    )
+                const raw = getResponseData(res);
+                if (!Array.isArray(raw)) throw new Error('Dữ liệu trạng thái không hợp lệ.');
+                const list = raw.filter(
+                    (item) => item?.id_status != null && REQUIRED_STATUSES.includes(normalizeStatus(item.nameStatus)),
                 );
-
-                setStatusList(requiredStatuses);
-
-                // Mặc định chọn trạng thái COMPLETED
-                const defaultStatus =
-                    requiredStatuses.find(
-                        (item) =>
-                            normalizeStatus(item.nameStatus) === 'COMPLETED'
-                    ) || requiredStatuses[0];
-
-                setStatusId(defaultStatus?.id_status ?? '');
-            } catch (error) {
-                if (controller.signal.aborted) return;
-
-                console.error(
-                    'Lỗi lấy danh sách trạng thái:',
-                    error
+                if (!list.length) throw new Error('Không tìm thấy trạng thái thống kê.');
+                setStatusList(list);
+                setStatusId((prev) =>
+                    list.some((s) => String(s.id_status) === String(prev))
+                        ? prev
+                        : String(
+                              (list.find((s) => normalizeStatus(s.nameStatus) === 'COMPLETED') || list[0]).id_status,
+                          ),
                 );
-
-                setStatusList([]);
-                setStatusId('');
-            } finally {
+            } catch (e) {
                 if (!controller.signal.aborted) {
-                    setLoadingStatus(false);
+                    setStatusList([]);
+                    setStatusId('');
+                    setStatusError(errorMessage(e));
                 }
+            } finally {
+                if (!controller.signal.aborted) setLoadingStatus(false);
             }
-        };
-
-        fetchStatuses();
-
+        })();
         return () => controller.abort();
-    }, []);
-
-    // ==========================================
-    // LẤY DỮ LIỆU THỐNG KÊ ĐƠN HÀNG
-    // ==========================================
-
+    }, [statusRevision]);
     useEffect(() => {
-        if (
-            loadingStatus ||
-            !statusId ||
-            !dateFrom ||
-            !dateTo ||
-            !month ||
-            !year
-        ) {
-            setLoading(false);
+        setData([]);
+        setError('');
+        setLoading(false);
+        if (loadingStatus || !statusId) return;
+        if (mode === 'DAY' && (!dateFrom || !dateTo || dateFrom > dateTo)) {
+            setError('Vui lòng chọn khoảng ngày hợp lệ.');
             return;
         }
-
+        if (mode === 'MONTH' && (!Number.isInteger(Number(month)) || Number(month) < 1 || Number(month) > 12)) {
+            setError('Tháng phải từ 1 đến 12.');
+            return;
+        }
+        if (mode === 'YEAR' && (!Number.isInteger(Number(year)) || Number(year) < 1)) {
+            setError('Vui lòng nhập năm hợp lệ.');
+            return;
+        }
         const controller = new AbortController();
-
-        const fetchData = async () => {
-            setLoading(true);
-
+        setLoading(true);
+        const timer = setTimeout(async () => {
             try {
-                let endpoint;
-                let params;
-                let label;
-
-                // Thống kê theo ngày
+                let endpoint, params, label;
                 if (mode === 'DAY') {
                     endpoint = '/admin/statistic/orderOfDay/';
-
-                    params = {
-                        dateFrom,
-                        dateTo,
-                        id_status: statusId,
-                    };
-
-                    label = `${dateFrom} → ${dateTo}`;
-                }
-
-                // Thống kê theo tháng
-                else if (mode === 'MONTH') {
+                    params = { dateFrom, dateTo, id_status: statusId };
+                    label =
+                        dateFrom === dateTo ? formatDate(dateFrom) : `${formatDate(dateFrom)} – ${formatDate(dateTo)}`;
+                } else if (mode === 'MONTH') {
                     endpoint = '/admin/statistic/orderOfMonth/';
-
-                    params = {
-                        currentMonth: month,
-                        id_status: statusId,
-                    };
-
-                    label = `Tháng ${month}`;
-                }
-
-                // Thống kê theo năm
-                else {
+                    params = { currentMonth: month, id_status: statusId };
+                    label = `Tháng ${Number(month)}`;
+                } else {
                     endpoint = '/admin/statistic/orderOfYear/';
-
-                    params = {
-                        currentYear: year,
-                        id_status: statusId,
-                    };
-
+                    params = { currentYear: year, id_status: statusId };
                     label = `Năm ${year}`;
                 }
-
-                const res = await apiClient.get(endpoint, {
-                    params,
-                    signal: controller.signal,
-                });
-
+                const res = await apiClient.get(endpoint, { params, signal: controller.signal });
                 if (controller.signal.aborted) return;
-
-                const total = res.data?.data ?? 0;
-
-                setData([
-                    {
-                        label,
-                        orders: Number(total) || 0,
-                    },
-                ]);
-            } catch (error) {
-                if (controller.signal.aborted) return;
-
-                console.error(
-                    'Lỗi thống kê đơn hàng:',
-                    error
-                );
-
-                setData([]);
-            } finally {
+                const raw = res.data?.data;
+                const total = Number(raw);
+                if (
+                    raw == null ||
+                    !['number', 'string'].includes(typeof raw) ||
+                    String(raw).trim() === '' ||
+                    !Number.isFinite(total) ||
+                    total < 0
+                )
+                    throw new Error('API không trả về số lượng yêu cầu hợp lệ.');
+                setData([{ label, orders: total }]);
+            } catch (e) {
                 if (!controller.signal.aborted) {
-                    setLoading(false);
+                    setData([]);
+                    setError(errorMessage(e));
                 }
+            } finally {
+                if (!controller.signal.aborted) setLoading(false);
             }
-        };
-
-        // Debounce 300ms
-        const timer = setTimeout(() => {
-            fetchData();
         }, 300);
-
         return () => {
             clearTimeout(timer);
             controller.abort();
         };
-    }, [
-        mode,
-        dateFrom,
-        dateTo,
-        month,
-        year,
-        statusId,
-        loadingStatus,
-    ]);
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+    }, [mode, dateFrom, dateTo, month, year, statusId, loadingStatus, revision]);
     return {
         mode,
         setMode,
-
         data,
         loading,
-
         dateFrom,
         setDateFrom,
-
         dateTo,
         setDateTo,
-
         month,
         setMonth,
-
         year,
         setYear,
-
         statusList,
         statusId,
         setStatusId,
         loadingStatus,
+        statusError,
+        error,
+        reload,
     };
 }

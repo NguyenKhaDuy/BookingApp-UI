@@ -10,9 +10,9 @@ export default function DetailWallet({ data, wallet, banks }) {
                     <div className="text-sm text-orange-700">Công nợ kỹ thuật viên</div>
                     <div className="mt-1 text-xl font-bold text-orange-700">{money(data.technician_debt)}</div>
                 </div>
-                <div className="rounded-xl border bg-gray-50 p-4">
-                    <div className="text-sm text-gray-600">Số dư ví</div>
-                    <div className="mt-1 text-xl font-bold text-gray-800">
+                <div className="rounded-xl border bg-slate-50 p-4">
+                    <div className="text-sm text-slate-600">Số dư ví</div>
+                    <div className="mt-1 text-xl font-bold text-slate-800">
                         {wallet ? money(wallet.balance) : 'Chưa có thông tin ví'}
                     </div>
                 </div>
@@ -30,13 +30,13 @@ export default function DetailWallet({ data, wallet, banks }) {
                     </p>
                     {banks.length ? (
                         banks.map((bank, i) => (
-                            <div key={i} className="rounded bg-gray-50 p-2">
+                            <div key={i} className="rounded bg-slate-50 p-2">
                                 {display(bank.bank_name || bank.bank_code)} —{' '}
                                 {display(bank.account_no || bank.account_number)}
                             </div>
                         ))
                     ) : (
-                        <p className="text-gray-500">Chưa liên kết ngân hàng</p>
+                        <p className="text-slate-500">Chưa liên kết ngân hàng</p>
                     )}
                 </div>
             )}

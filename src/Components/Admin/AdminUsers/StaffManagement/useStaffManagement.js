@@ -42,10 +42,7 @@ export default function useStaffManagement() {
         setSelectedStaff(null);
     }, []);
 
-    // ==========================================
     // LẤY DANH SÁCH NHÂN VIÊN
-    // ==========================================
-
     const fetchStaffs = useCallback(
         async (pageNo = 1, signal) => {
             try {
@@ -101,10 +98,7 @@ export default function useStaffManagement() {
         [notify]
     );
 
-    // ==========================================
     // LẤY TRẠNG THÁI TÀI KHOẢN
-    // ==========================================
-
     const fetchStatuses = useCallback(async () => {
         try {
             const response = await apiClient.get(
@@ -136,10 +130,7 @@ export default function useStaffManagement() {
         return () => controller.abort();
     }, [page, fetchStaffs]);
 
-    // ==========================================
     // LẤY TRẠNG THÁI NHÂN VIÊN
-    // ==========================================
-
     const fetchStaffStatuses = useCallback(async () => {
         try {
             const response = await apiClient.get('/status/');
@@ -171,10 +162,7 @@ export default function useStaffManagement() {
         fetchStaffStatuses();
     }, [fetchStatuses, fetchStaffStatuses]);
 
-    // ==========================================
     // XEM CHI TIẾT NHÂN VIÊN
-    // ==========================================
-
     const handleOpenDetail = async (staff, mode) => {
         if (detailLoading) return;
 
@@ -224,10 +212,7 @@ export default function useStaffManagement() {
         }
     };
 
-    // ==========================================
     // XÓA NHÂN VIÊN
-    // ==========================================
-
     const handleDelete = async () => {
         if (!selectedStaff || deleting) return;
 
@@ -263,10 +248,7 @@ export default function useStaffManagement() {
         }
     };
 
-    // ==========================================
     // SAU KHI THÊM HOẶC CẬP NHẬT THÀNH CÔNG
-    // ==========================================
-
     const handleSuccess = (message) => {
         const adding = modal === 'add';
 
@@ -281,10 +263,7 @@ export default function useStaffManagement() {
         }
     };
 
-    // ==========================================
     // TÌM KIẾM VÀ LỌC NHÂN VIÊN
-    // ==========================================
-
     const filteredStaffs = staffs.filter((staff) => {
         const keyword = search.trim().toLowerCase();
 
@@ -311,10 +290,6 @@ export default function useStaffManagement() {
 
         return matchesSearch && matchesStatus;
     });
-
-    // ==========================================
-    // RETURN
-    // ==========================================
 
     return {
         staffs,

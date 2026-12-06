@@ -1,26 +1,36 @@
 import React from 'react';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { input, statuses } from './promotionUtils';
-
 export default function PromotionToolbar({ filtered, search, setSearch, filter, setFilter, options }) {
     return (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 p-5">
             <div>
-                <h2 className="font-semibold text-slate-900">Danh sách khuyến mãi</h2>
-                <p className="mt-1 text-xs text-slate-500">{filtered.length} chương trình trên trang hiện tại</p>
+                <h2 className="font-bold text-slate-900">Danh sách khuyến mãi</h2>
+                <p className="text-xs text-slate-500">{filtered.length} kết quả trên trang hiện tại</p>
             </div>
-            <div className="flex min-w-0 flex-wrap gap-2">
-                <div className="relative min-w-0 flex-1">
+            <div className="flex flex-wrap gap-2">
+                <div className="relative">
                     <Search size={16} className="absolute left-3 top-3 text-slate-400" />
                     <input
-                        className={`${input} pl-9`}
-                        placeholder="Tìm khuyến mãi..."
+                        aria-label="Tìm khuyến mãi"
+                        className={input + ' pl-9 pr-9'}
+                        placeholder="Tìm tên, mã khuyến mãi..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
+                    {search && (
+                        <button
+                            aria-label="Xóa tìm kiếm"
+                            className="absolute right-3 top-3"
+                            onClick={() => setSearch('')}
+                        >
+                            <X size={16} />
+                        </button>
+                    )}
                 </div>
                 <select
-                    className={`${input} w-auto max-w-full`}
+                    aria-label="Trạng thái"
+                    className={input + ' !w-auto'}
                     value={filter}
                     onChange={(e) => setFilter(e.target.value)}
                 >

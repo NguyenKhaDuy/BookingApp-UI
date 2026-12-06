@@ -1,14 +1,7 @@
 import { useState, useEffect } from 'react';
 import apiClient from '../../../utils/apiClient';
-import {
-    API,
-    errorText,
-    dateInput,
-    dateApi,
-    fields,
-} from './promotionUtils';
-
-export default function usePromotionForm({ item, onSave, options }) {
+import { API, errorText, dateInput, dateApi, fields } from './promotionUtils';
+export default function usePromotionForm({ item, onSave, options, busy, statusLoading, statusError }) {
     const [form, setForm] = useState(() => ({
         name: item?.name || '',
         description: item?.description || '',
@@ -19,184 +12,100 @@ export default function usePromotionForm({ item, onSave, options }) {
         startDate: dateInput(item?.startDate),
         endDate: dateInput(item?.endDate),
         promotionStatus: item?.promotionStatus || '',
-
-        serviceIds: (item?.promotionServiceDTOS || [])
-            .map((service) => service.id_service)
-            .filter((id) => id != null && id !== '')
-            .map(String),
+        serviceIds: [
+            ...new Set(
+                (item?.promotionServiceDTOS || [])
+                    .map((s) => s.id_service)
+                    .filter((id) => id != null && id !== '')
+                    .map(String),
+            ),
+        ],
     }));
-
-    const [services, setServices] = useState([]);
-    const [serviceError, setServiceError] = useState('');
-    const [serviceLoading, setServiceLoading] = useState(true);
-    const [serviceSearch, setServiceSearch] = useState('');
-    const [validation, setValidation] = useState('');
-
-    // ==========================================
-    // LẤY DANH SÁCH DỊCH VỤ
-    // ==========================================
-
+    const [services, setServices] = useState([]),
+        [serviceError, setServiceError] = useState(''),
+        [serviceLoading, setServiceLoading] = useState(true),
+        [serviceSearch, setServiceSearch] = useState(''),
+        [validation, setValidation] = useState(''),
+        [revision, retry] = useState(0);
     useEffect(() => {
-        const controller = new AbortController();
-
-        const loadServices = async () => {
+        const c = new AbortController();
+        (async () => {
+            setServiceLoading(true);
+            setServiceError('');
             try {
-                setServiceLoading(true);
-                setServiceError('');
-
-                const res = await apiClient.get(API.services, {
-                    signal: controller.signal,
-                });
-
-                if (controller.signal.aborted) return;
-
-                const data = res.data?.data ?? res.data;
-
-                if (!Array.isArray(data)) {
-                    throw new Error(
-                        'Dữ liệu dịch vụ không hợp lệ'
-                    );
+                const r = await apiClient.get(API.services, { signal: c.signal });
+                if (c.signal.aborted) return;
+                const a = r.data?.data ?? r.data;
+                if (!Array.isArray(a)) throw Error('Dữ liệu dịch vụ không hợp lệ');
+                setServices([
+                    ...new Map(
+                        a
+                            .filter((s) => s.id_service != null)
+                            .map((s) => [
+                                String(s.id_service),
+                                { id: String(s.id_service), name: s.nameService ?? s.name_service },
+                            ]),
+                    ).values(),
+                ]);
+            } catch (e) {
+                if (!c.signal.aborted) {
+                    setServices([]);
+                    setServiceError(errorText(e));
                 }
-
-                const serviceList = data
-                    .map((service) => ({
-                        id: service.id_service,
-                        name: service.nameService,
-                    }))
-                    .filter((service) => service.id != null)
-                    .map((service) => ({
-                        ...service,
-                        id: String(service.id),
-                    }));
-
-                setServices(serviceList);
-            } catch (error) {
-                if (
-                    controller.signal.aborted ||
-                    error.code === 'ERR_CANCELED'
-                ) {
-                    return;
-                }
-
-                console.error('LOAD SERVICES ERROR:', error);
-
-                setServices([]);
-                setServiceError(errorText(error));
             } finally {
-                if (!controller.signal.aborted) {
-                    setServiceLoading(false);
-                }
+                if (!c.signal.aborted) setServiceLoading(false);
             }
-        };
-
-        loadServices();
-
-        return () => controller.abort();
-    }, []);
-
-    // ==========================================
-    // CẬP NHẬT GIÁ TRỊ FORM
-    // ==========================================
-
-    const change = (key, value) => {
-        setForm((previous) => ({
-            ...previous,
-            [key]: value,
-        }));
-    };
-
-    // ==========================================
-    // KIỂM TRA VÀ GỬI DỮ LIỆU
-    // ==========================================
-
-    const submit = (event) => {
-        event.preventDefault();
-
+        })();
+        return () => c.abort();
+    }, [revision]);
+    const change = (key, value) => setForm((f) => ({ ...f, [key]: value }));
+    const submit = (e) => {
+        e.preventDefault();
+        if (busy || statusLoading || statusError || serviceLoading || serviceError) return;
         setValidation('');
-
-        // Kiểm tra thông tin cơ bản
         if (
             !form.name.trim() ||
             !options.includes(form.promotionStatus) ||
             !form.startDate ||
             !form.endDate ||
             form.endDate < form.startDate
-        ) {
-            setValidation(
-                'Vui lòng kiểm tra tên, trạng thái và thời gian áp dụng.'
-            );
-            return;
-        }
-
-        // Kiểm tra dịch vụ áp dụng
-        if (!form.serviceIds.length) {
-            setValidation(
-                'Vui lòng chọn ít nhất một dịch vụ.'
-            );
-            return;
-        }
-
-        // Kiểm tra các trường dữ liệu số
+        )
+            return setValidation('Vui lòng kiểm tra tên, trạng thái và thời gian áp dụng.');
+        if (!form.serviceIds.length) return setValidation('Vui lòng chọn ít nhất một dịch vụ.');
         for (const [key, label, min, max] of fields) {
-            const rawValue = form[key];
-            const value = Number(rawValue);
-
+            const v = Number(form[key]);
             if (
-                rawValue == null ||
-                String(rawValue).trim() === '' ||
-                !Number.isFinite(value) ||
-                (min != null && value < min) ||
-                (max != null && value > max)
-            ) {
-                setValidation(`${label} không hợp lệ.`);
-                return;
-            }
+                String(form[key] ?? '').trim() === '' ||
+                !Number.isFinite(v) ||
+                !Number.isInteger(v) ||
+                v < min ||
+                (max != null && v > max)
+            )
+                return setValidation(label + ' không hợp lệ.');
         }
-
-        // Tạo payload gửi Backend
+        const { serviceIds, ...rest } = form;
         const payload = {
-            ...form,
+            ...rest,
             name: form.name.trim(),
             startDate: dateApi(form.startDate),
             endDate: dateApi(form.endDate),
+            idServices: serviceIds,
         };
-
-        // Chuyển các trường số sang Number
-        fields.forEach(([key]) => {
-            payload[key] = Number(form[key]);
-        });
-
-        // Chuyển serviceIds thành idServices theo DTO
-        delete payload.serviceIds;
-
-        payload.idServices = form.serviceIds;
-
-        // Bổ sung ID khi cập nhật khuyến mãi
-        if (item) {
-            payload.idPromotion = item.idPromotion;
-        }
-
+        fields.forEach(([key]) => (payload[key] = Number(form[key])));
+        if (item) payload.idPromotion = item.idPromotion;
         onSave(payload);
     };
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
     return {
         form,
         setForm,
-
         services,
         serviceError,
         serviceLoading,
-
         serviceSearch,
         setServiceSearch,
-
         validation,
-
         change,
         submit,
+        retry,
     };
 }

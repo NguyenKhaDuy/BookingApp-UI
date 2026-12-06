@@ -1,44 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-    Users,
-    UserPlus,
-    UserCheck,
-    UserX,
-    Search,
-    RefreshCw,
-    Eye,
-    Pencil,
-    Trash2,
-    X,
-    ChevronLeft,
-    ChevronRight,
-    Mail,
-    Phone,
-    MapPin,
-    CalendarDays,
-    BriefcaseBusiness,
-    Building2,
-    Loader2,
-    ShieldCheck,
-    UserRound,
-    Save,
-    AlertTriangle,
-} from 'lucide-react';
-import {
-    EMPTY_FORM,
-    uniqueRoles,
-    getStaffRoles,
-    ACCOUNT_STATUSES,
-    isActive,
-    getStatusLabel,
-    getStaffStatusId,
-    formatStaffStatus,
-    getStaffStatusName,
-    toInputDate,
-    formatDate,
-    getErrorMessage,
-    getInitials,
-} from './staffUtils';
+import { useState, useEffect } from 'react';
+import { getInitials } from './staffUtils';
 export default function Avatar({ staff, size = 'md' }) {
     const [imageError, setImageError] = useState(false);
 
@@ -62,7 +23,7 @@ export default function Avatar({ staff, size = 'md' }) {
 
     return (
         <div
-            className={`${sizes[size]} flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-orange-100 font-bold text-orange-600 ring-2 ring-white`}
+            className={`${sizes[size] || sizes.md} flex shrink-0 items-center justify-center overflow-hidden rounded-xl bg-orange-50 font-bold text-orange-600 ring-2 ring-white`}
         >
             {src && !imageError ? (
                 <img

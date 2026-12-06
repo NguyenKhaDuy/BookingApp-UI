@@ -1,44 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
-import {
-    Users,
-    UserPlus,
-    UserCheck,
-    UserX,
-    Search,
-    RefreshCw,
-    Eye,
-    Pencil,
-    Trash2,
-    X,
-    ChevronLeft,
-    ChevronRight,
-    Mail,
-    Phone,
-    MapPin,
-    CalendarDays,
-    BriefcaseBusiness,
-    Building2,
-    Loader2,
-    ShieldCheck,
-    UserRound,
-    Save,
-    AlertTriangle,
-} from 'lucide-react';
-import {
-    EMPTY_FORM,
-    uniqueRoles,
-    getStaffRoles,
-    ACCOUNT_STATUSES,
-    isActive,
-    getStatusLabel,
-    getStaffStatusId,
-    formatStaffStatus,
-    getStaffStatusName,
-    toInputDate,
-    formatDate,
-    getErrorMessage,
-    getInitials,
-} from './staffUtils';
+import { useEffect } from 'react';
+import { X } from 'lucide-react';
 export default function Modal({
     title,
     subtitle,
@@ -69,20 +30,20 @@ export default function Modal({
 
     return (
         <div
-            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/45 p-3 sm:p-5"
             onClick={() => !busy && onClose()}
         >
             <div
                 role="dialog"
                 aria-modal="true"
                 aria-label={title}
-                className={`flex max-h-[92vh] w-full ${maxWidth} flex-col overflow-hidden rounded-2xl bg-white shadow-2xl`}
+                className={`flex max-h-[92vh] w-full ${maxWidth} flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl`}
                 onClick={(event) => event.stopPropagation()}
             >
-                <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
                     <div className="flex items-center gap-3">
                         {Icon && (
-                            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
+                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-orange-50 text-orange-600">
                                 <Icon size={23} />
                             </div>
                         )}
@@ -95,7 +56,7 @@ export default function Modal({
                     </div>
 
                     <button
-                        type="button"
+                        type="button" aria-label="Đóng"
                         disabled={busy}
                         onClick={onClose}
                         className="rounded-lg p-2 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"

@@ -1,25 +1,56 @@
-import React from 'react';
-
-export default function DeleteSkillModal({ setConfirmOpen, deleteSkill }) {
-    return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="animate-scaleIn w-[350px] rounded-xl bg-white p-6 shadow-xl">
-                <h3 className="text-xl font-semibold text-gray-800">Xác nhận xóa</h3>
-                <p className="mt-2 text-gray-600">
-                    Bạn có chắc chắn muốn xóa kỹ năng này không?
-                    <br />
-                    Hành động này <b>không thể hoàn tác</b>.
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { Trash2, Loader2 } from 'lucide-react';
+export default function DeleteSkillModal({ setConfirmOpen, deleteSkill, busy, deleteTarget }) {
+    const close = () => {
+        if (!busy) setConfirmOpen(false);
+    };
+    useEffect(() => {
+        const old = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        const key = (e) => {
+            if (e.key === 'Escape' && !busy) setConfirmOpen(false);
+        };
+        document.addEventListener('keydown', key);
+        return () => {
+            document.body.style.overflow = old;
+            document.removeEventListener('keydown', key);
+        };
+    }, [busy, setConfirmOpen]);
+    return createPortal(
+        <div onClick={close} className="fixed inset-0 z-[9999] !m-0 flex items-center justify-center bg-black/50 p-4">
+            <section
+                role="dialog"
+                aria-modal="true"
+                aria-label="Xác nhận xóa"
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+            >
+                <div className="mx-auto w-fit rounded-xl bg-red-50 p-4 text-red-600">
+                    <Trash2 size={28} />
+                </div>
+                <h2 className="mt-4 text-center text-xl font-bold">Xác nhận xóa kỹ năng</h2>
+                <p className="mt-3 text-center text-sm text-slate-600">
+                    Bạn có chắc muốn xóa <strong>{deleteTarget?.skill_name || 'kỹ năng này'}</strong>?
                 </p>
-
+                <p className="mt-4 rounded-xl bg-red-50 p-3 text-center text-sm text-red-700">
+                    Hành động này không thể hoàn tác.
+                </p>
                 <div className="mt-5 flex justify-end gap-2">
-                    <button onClick={() => setConfirmOpen(false)} className="rounded-lg border px-4 py-2 text-gray-700">
+                    <button disabled={busy} onClick={close} className="rounded-xl border px-4 py-2.5">
                         Hủy
                     </button>
-                    <button onClick={deleteSkill} className="rounded-lg bg-red-600 px-4 py-2 text-white">
-                        Xóa
+                    <button
+                        disabled={busy}
+                        onClick={deleteSkill}
+                        className="flex items-center gap-2 rounded-xl bg-red-600 px-4 py-2.5 text-white disabled:opacity-50"
+                    >
+                        {busy && <Loader2 size={16} className="animate-spin" />}
+                        {busy ? 'Đang xóa...' : 'Xác nhận xóa'}
                     </button>
                 </div>
-            </div>
-        </div>
+            </section>
+        </div>,
+        document.body,
     );
 }

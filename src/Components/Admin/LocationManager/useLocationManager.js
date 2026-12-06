@@ -1,414 +1,220 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
-
 const PROVINCE_API = 'https://provinces.open-api.vn/api';
-
+const empty = () => ({ province: '', district: '', ward: '' });
 export default function useLocationManager() {
-    const [locations, setLocations] = useState([]);
-    const [page, setPage] = useState(1);
-    const [totalPage, setTotalPage] = useState(1);
-    const [search, setSearch] = useState('');
-    const [loading, setLoading] = useState(false);
-
+    const [locations, setLocations] = useState([]),
+        [page, setPage] = useState(1),
+        [totalPage, setTotalPage] = useState(1),
+        [search, setSearch] = useState(''),
+        [loading, setLoading] = useState(false),
+        [error, setError] = useState('');
+    const [modalOpen, setModalOpen] = useState(false),
+        [editing, setEditing] = useState(null),
+        [form, setForm] = useState(empty);
+    const [provinces, setProvinces] = useState([]),
+        [districts, setDistricts] = useState([]),
+        [wards, setWards] = useState([]);
+    const [addressLoading, setAddressLoading] = useState(false),
+        [addressError, setAddressError] = useState('');
+    const [confirmOpen, setConfirmOpen] = useState(false),
+        [deleteId, setDeleteId] = useState(null);
+    const listRef = useRef(null),
+        addressRef = useRef(null),
+        busy = useRef(false);
     const { showToast } = useToast();
-
-    const [modalOpen, setModalOpen] = useState(false);
-    const [editing, setEditing] = useState(null);
-
-    const [form, setForm] = useState({
-        province: '',
-        district: '',
-        ward: '',
-    });
-
-    const [provinces, setProvinces] = useState([]);
-    const [districts, setDistricts] = useState([]);
-    const [wards, setWards] = useState([]);
-
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const [deleteId, setDeleteId] = useState(null);
-
-    // ==========================================
-    // LẤY DANH SÁCH KHU VỰC
-    // ==========================================
-
     const loadData = async (pageNo = 1) => {
+        listRef.current?.abort();
+        const c = new AbortController();
+        listRef.current = c;
+        setLoading(true);
+        setError('');
         try {
-            setLoading(true);
-
-            const res = await apiClient.get('/admin/location/', {
-                params: {
-                    pageNo,
-                },
-            });
-
-            const json = res.data;
-
-            setLocations(json.data || []);
-            setTotalPage(json.total_page || 1);
-            setPage(json.current_page || 1);
-        } catch (error) {
-            console.error('Failed to load locations:', error);
+            const { data: json } = await apiClient.get('/admin/location/', { params: { pageNo }, signal: c.signal });
+            if (c.signal.aborted) return;
+            setLocations(Array.isArray(json?.data) ? json.data : []);
+            setTotalPage(Math.max(1, Number(json?.total_page) || 1));
+            setPage(Number(json?.current_page) || pageNo);
+        } catch (e) {
+            if (!c.signal.aborted) {
+                setLocations([]);
+                setError(e.response?.data?.message || 'Không thể tải danh sách vị trí.');
+            }
         } finally {
-            setLoading(false);
+            if (!c.signal.aborted) setLoading(false);
         }
     };
-
-    // ==========================================
-    // API ĐỊA CHỈ BÊN NGOÀI
-    // ==========================================
-
-    const loadProvinces = async () => {
-        try {
-            const res = await fetch(`${PROVINCE_API}/p/`);
-
-            if (!res.ok) {
-                throw new Error('Không thể tải danh sách tỉnh thành');
-            }
-
-            const json = await res.json();
-            const items = Array.isArray(json) ? json : [];
-
-            setProvinces(items);
-
-            return items;
-        } catch (error) {
-            console.error('Failed to load provinces:', error);
-
-            setProvinces([]);
-
-            return [];
-        }
-    };
-
-    const loadDistricts = async (provinceCode) => {
-        try {
-            const res = await fetch(
-                `${PROVINCE_API}/p/${provinceCode}?depth=2`
-            );
-
-            if (!res.ok) {
-                throw new Error('Không thể tải danh sách quận huyện');
-            }
-
-            const json = await res.json();
-            const items = json.districts || [];
-
-            setDistricts(items);
-
-            return items;
-        } catch (error) {
-            console.error('Failed to load districts:', error);
-
-            setDistricts([]);
-
-            return [];
-        }
-    };
-
-    const loadWards = async (districtCode) => {
-        try {
-            const res = await fetch(
-                `${PROVINCE_API}/d/${districtCode}?depth=2`
-            );
-
-            if (!res.ok) {
-                throw new Error('Không thể tải danh sách phường xã');
-            }
-
-            const json = await res.json();
-            const items = json.wards || [];
-
-            setWards(items);
-
-            return items;
-        } catch (error) {
-            console.error('Failed to load wards:', error);
-
-            setWards([]);
-
-            return [];
-        }
-    };
-
-    // ==========================================
-    // KHỞI TẠO DỮ LIỆU
-    // ==========================================
-
     useEffect(() => {
         loadData(1);
-        loadProvinces();
+        return () => {
+            listRef.current?.abort();
+            addressRef.current?.abort();
+        };
     }, []);
-
-    // ==========================================
-    // TÌM KIẾM KHU VỰC
-    // ==========================================
-
-    const keyword = search.trim().toLowerCase();
-
-    const filtered = locations.filter(
-        (item) =>
-            (item.district || '').toLowerCase().includes(keyword) ||
-            (item.ward || '').toLowerCase().includes(keyword) ||
-            (item.conscious || '').toLowerCase().includes(keyword)
-    );
-
-    // ==========================================
-    // MỞ MODAL THÊM / CẬP NHẬT
-    // ==========================================
-
-    const openModal = async (item = null) => {
+    const addressTask = async (task) => {
+        addressRef.current?.abort();
+        const c = new AbortController();
+        addressRef.current = c;
+        setAddressLoading(true);
+        setAddressError('');
+        try {
+            await task(c.signal);
+        } catch (e) {
+            if (!c.signal.aborted) setAddressError(e.message || 'Không thể tải địa chỉ.');
+        } finally {
+            if (!c.signal.aborted) setAddressLoading(false);
+        }
+    };
+    const fetchItems = async (path, key, signal) => {
+        const res = await fetch(PROVINCE_API + path, { signal });
+        if (!res.ok) throw new Error('Không thể tải danh sách địa chỉ. Vui lòng mở lại biểu mẫu.');
+        const json = await res.json();
+        const items = key ? json[key] : json;
+        if (!Array.isArray(items)) throw new Error('Dữ liệu địa chỉ không hợp lệ.');
+        return items;
+    };
+    const openModal = (item = null) => {
         setEditing(item);
         setModalOpen(true);
-
         setDistricts([]);
         setWards([]);
-
-        if (!item) {
-            setForm({
-                province: '',
-                district: '',
-                ward: '',
-            });
-
-            if (!provinces.length) {
-                await loadProvinces();
-            }
-
-            return;
-        }
-
-        setForm({
-            province: item.conscious || '',
-            district: item.district || '',
-            ward: item.ward || '',
+        setForm(
+            item ? { province: item.conscious || '', district: item.district || '', ward: item.ward || '' } : empty(),
+        );
+        addressTask(async (signal) => {
+            const ps = await fetchItems('/p/', null, signal);
+            if (signal.aborted) return;
+            setProvinces(ps);
+            if (!item) return;
+            const p = ps.find((x) => x.name === item.conscious);
+            if (!p) throw new Error('Tỉnh thành đã lưu không có trong danh mục hiện tại.');
+            const ds = await fetchItems(`/p/${p.code}?depth=2`, 'districts', signal);
+            if (signal.aborted) return;
+            setDistricts(ds);
+            const d = ds.find((x) => x.name === item.district);
+            if (!d) throw new Error('Quận huyện đã lưu không có trong danh mục hiện tại.');
+            const ws = await fetchItems(`/d/${d.code}?depth=2`, 'wards', signal);
+            if (!signal.aborted) setWards(ws);
         });
-
-        // Sử dụng danh sách tỉnh hiện tại hoặc tải lại
-        const provinceList = provinces.length
-            ? provinces
-            : await loadProvinces();
-
-        const province = provinceList.find(
-            (x) => x.name === item.conscious
-        );
-
-        if (!province) return;
-
-        // Lấy danh sách quận huyện
-        const districtList = await loadDistricts(province.code);
-
-        const district = districtList.find(
-            (x) => x.name === item.district
-        );
-
-        if (!district) return;
-
-        // Lấy danh sách phường xã
-        await loadWards(district.code);
     };
-
-    // ==========================================
-    // ĐÓNG MODAL
-    // ==========================================
-
     const closeModal = () => {
+        addressRef.current?.abort();
+        setAddressLoading(false);
+        setAddressError('');
         setModalOpen(false);
         setEditing(null);
-
-        setForm({
-            province: '',
-            district: '',
-            ward: '',
-        });
-
+        setForm(empty());
         setDistricts([]);
         setWards([]);
     };
-
-    // ==========================================
-    // THAY ĐỔI TỈNH / THÀNH PHỐ
-    // ==========================================
-
-    const handleProvinceChange = async (event) => {
-        const provinceName = event.target.value;
-
-        setForm({
-            province: provinceName,
-            district: '',
-            ward: '',
-        });
-
+    const handleProvinceChange = (e) => {
+        const name = e.target.value;
+        setForm({ province: name, district: '', ward: '' });
         setDistricts([]);
         setWards([]);
-
-        const province = provinces.find(
-            (item) => item.name === provinceName
-        );
-
-        if (province) {
-            await loadDistricts(province.code);
-        }
+        addressTask(async (signal) => {
+            const p = provinces.find((x) => x.name === name);
+            if (p) {
+                const ds = await fetchItems(`/p/${p.code}?depth=2`, 'districts', signal);
+                if (!signal.aborted) setDistricts(ds);
+            }
+        });
     };
-
-    // ==========================================
-    // THAY ĐỔI QUẬN / HUYỆN
-    // ==========================================
-
-    const handleDistrictChange = async (event) => {
-        const districtName = event.target.value;
-
-        setForm((previous) => ({
-            ...previous,
-            district: districtName,
-            ward: '',
-        }));
-
+    const handleDistrictChange = (e) => {
+        const name = e.target.value;
+        setForm((p) => ({ ...p, district: name, ward: '' }));
         setWards([]);
-
-        const district = districts.find(
-            (item) => item.name === districtName
-        );
-
-        if (district) {
-            await loadWards(district.code);
-        }
+        addressTask(async (signal) => {
+            const d = districts.find((x) => x.name === name);
+            if (d) {
+                const ws = await fetchItems(`/d/${d.code}?depth=2`, 'wards', signal);
+                if (!signal.aborted) setWards(ws);
+            }
+        });
     };
-
-    // ==========================================
-    // THÊM / CẬP NHẬT KHU VỰC
-    // ==========================================
-
     const handleSave = async () => {
-        if (loading) return;
-
+        if (loading || busy.current || addressLoading) return;
         if (!form.province || !form.district || !form.ward) {
             showToast('Vui lòng nhập đủ thông tin!', 'error');
             return;
         }
-
-        const payload = {
-            id_location: editing ? editing.id_location : null,
-            district: form.district,
-            ward: form.ward,
-            conscious: form.province,
-        };
-
+        busy.current = true;
+        setLoading(true);
         try {
-            setLoading(true);
-
-            if (editing) {
-                await apiClient.put('/admin/location/', payload);
-            } else {
-                await apiClient.post('/admin/location/', payload);
-            }
-
-            showToast(
-                editing
-                    ? 'Cập nhật thành công!'
-                    : 'Thêm mới thành công!',
-                'success'
-            );
-
+            const payload = {
+                id_location: editing?.id_location ?? null,
+                district: form.district,
+                ward: form.ward,
+                conscious: form.province,
+            };
+            if (editing) await apiClient.put('/admin/location/', payload);
+            else await apiClient.post('/admin/location/', payload);
+            showToast(editing ? 'Cập nhật thành công!' : 'Thêm mới thành công!', 'success');
             closeModal();
-
             await loadData(page);
-        } catch (error) {
-            console.error('Save location error:', error);
-
-            showToast(
-                error.response?.data?.message || 'Thao tác thất bại!',
-                'error'
-            );
+        } catch (e) {
+            showToast(e.response?.data?.message || 'Thao tác thất bại!', 'error');
         } finally {
+            busy.current = false;
             setLoading(false);
         }
     };
-
-    // ==========================================
-    // MỞ MODAL XÁC NHẬN XÓA
-    // ==========================================
-
     const handleDelete = (id) => {
         setDeleteId(id);
         setConfirmOpen(true);
     };
-
-    // ==========================================
-    // XÁC NHẬN XÓA KHU VỰC
-    // ==========================================
-
     const confirmDelete = async () => {
-        if (loading || deleteId == null) return;
-
+        if (loading || busy.current || deleteId == null) return;
+        busy.current = true;
+        setLoading(true);
         try {
-            setLoading(true);
-
-            await apiClient.delete(
-                `/admin/location/id-location=${encodeURIComponent(deleteId)}`
-            );
-
+            await apiClient.delete(`/admin/location/id-location=${encodeURIComponent(deleteId)}`);
             showToast('Xóa thành công!', 'success');
-
-            // Quay về trang trước nếu xóa hết dữ liệu trang hiện tại
-            const nextPage =
-                locations.length === 1 && page > 1
-                    ? page - 1
-                    : page;
-
-            await loadData(nextPage);
-        } catch (error) {
-            console.error('Delete location error:', error);
-
-            showToast(
-                error.response?.data?.message || 'Xóa thất bại!',
-                'error'
-            );
-        } finally {
-            setLoading(false);
             setConfirmOpen(false);
             setDeleteId(null);
+            await loadData(locations.length === 1 && page > 1 ? page - 1 : page);
+        } catch (e) {
+            showToast(e.response?.data?.message || 'Xóa thất bại!', 'error');
+        } finally {
+            busy.current = false;
+            setLoading(false);
         }
     };
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+    const keyword = search.trim().toLowerCase();
+    const filtered = locations.filter((x) =>
+        [x.district, x.ward, x.conscious].some((v) =>
+            String(v ?? '')
+                .toLowerCase()
+                .includes(keyword),
+        ),
+    );
     return {
         locations,
-
         page,
         totalPage,
-
         search,
         setSearch,
-
         loading,
-
+        error,
         modalOpen,
         editing,
-
         form,
         setForm,
-
         provinces,
         districts,
         wards,
-
+        addressLoading,
+        addressError,
         confirmOpen,
         setConfirmOpen,
-
+        deleteTarget: locations.find((x) => x.id_location === deleteId),
         filtered,
-
         loadData,
         openModal,
         closeModal,
-
         handleProvinceChange,
         handleDistrictChange,
-
         handleSave,
         handleDelete,
         confirmDelete,

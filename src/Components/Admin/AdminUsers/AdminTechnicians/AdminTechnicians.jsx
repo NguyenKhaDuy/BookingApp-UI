@@ -12,10 +12,10 @@ import DeleteModal from './DeleteModal.jsx';
 export default function AdminTechnicians() {
     const state = useAdminTechnicians();
     return (
-        <div className="w-full min-w-0 max-w-full bg-slate-50 p-3 md:p-5">
+        <div className="min-h-screen w-full min-w-0 max-w-full bg-slate-50 p-4 md:p-6">
             <TechnicianHeader {...state} />
             <TechnicianStats {...state} />
-            <div className="min-w-0 max-w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <div className="min-w-0 max-w-full overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
                 <TechnicianToolbar {...state} />
                 <TechnicianTable {...state} />
                 <TechnicianPagination {...state} />

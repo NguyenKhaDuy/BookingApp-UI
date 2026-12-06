@@ -1,40 +1,45 @@
 import React from 'react';
-import { button } from './promotionUtils';
+import { button, primary } from './promotionUtils';
 import usePromotionForm from './usePromotionForm';
 import PromotionBasicInfo from './PromotionBasicInfo';
 import PromotionDiscountFields from './PromotionDiscountFields';
 import PromotionServiceSelector from './PromotionServiceSelector';
 export default function PromotionForm(props) {
+    const s = usePromotionForm(props);
     const { busy, onClose, options, statusLoading, statusError } = props;
-    const state = usePromotionForm(props);
-    const { validation, submit, serviceLoading, serviceError, form } = state;
     return (
-        <form onSubmit={submit} className="space-y-5">
-            {validation && (
+        <form onSubmit={s.submit} className="space-y-4">
+            {s.validation && (
                 <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
-                    {validation}
+                    {s.validation}
                 </p>
             )}
-            <fieldset disabled={busy} className="space-y-5">
-                <PromotionBasicInfo {...state} />
-                <PromotionDiscountFields {...state} {...props} />
-                <PromotionServiceSelector {...state} />
+            <fieldset disabled={busy} className="space-y-4">
+                <PromotionBasicInfo {...s} />
+                <PromotionDiscountFields
+                    {...s}
+                    options={options}
+                    statusLoading={statusLoading}
+                    statusError={statusError}
+                />
+                <PromotionServiceSelector {...s} />
             </fieldset>
-            <div className="sticky bottom-0 flex justify-end gap-3 border-t border-slate-100 bg-white py-4">
+            <div className="sticky bottom-0 flex justify-end gap-3 border-t border-slate-200 bg-white p-4">
                 <button type="button" disabled={busy} onClick={onClose} className={button}>
                     Hủy
                 </button>
                 <button
+                    type="submit"
+                    className={primary}
                     disabled={
                         busy ||
                         statusLoading ||
                         !!statusError ||
-                        serviceLoading ||
-                        !!serviceError ||
-                        !form.name.trim() ||
-                        !options.includes(form.promotionStatus)
+                        s.serviceLoading ||
+                        !!s.serviceError ||
+                        !s.form.name.trim() ||
+                        !options.includes(s.form.promotionStatus)
                     }
-                    className={`${button} border-orange-500 bg-orange-500 text-white`}
                 >
                     {busy ? 'Đang lưu...' : 'Lưu khuyến mãi'}
                 </button>

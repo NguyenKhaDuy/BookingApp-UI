@@ -1,16 +1,21 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { X, ClipboardList } from 'lucide-react';
 export default function RequestDetailHeader({ detail, setOpen }) {
     return (
-        <div className="flex items-center justify-between border-b bg-gray-50/80 px-6 py-4">
-            <div>
-                <h3 className="text-lg font-semibold uppercase tracking-wide text-gray-800">Chi tiết yêu cầu</h3>
-                <p className="mt-0.5 text-xs text-gray-500">
-                    Mã yêu cầu: <span className="font-medium text-gray-700">{detail.id_request}</span>
-                </p>
+        <div className="flex items-center gap-3 border-b bg-white p-5">
+            <div className="rounded-xl bg-orange-50 p-3 text-orange-600">
+                <ClipboardList size={24} />
             </div>
-            <button onClick={() => setOpen(false)} className="rounded-full p-2 transition hover:bg-gray-200">
-                <X size={18} />
+            <div className="min-w-0 flex-1">
+                <h3 className="text-xl font-bold text-slate-900">Chi tiết yêu cầu</h3>
+                <p className="break-all text-xs text-slate-500">Mã: {detail.id_request}</p>
+            </div>
+            <button
+                aria-label="Đóng"
+                onClick={() => setOpen(false)}
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"
+            >
+                <X size={20} />
             </button>
         </div>
     );

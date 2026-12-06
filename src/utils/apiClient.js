@@ -6,10 +6,7 @@ const BASE_URL = API_BASE_URL.replace(/\/+$/, '');
 
 let refreshPromise = null;
 
-// ==========================================
 // API KHÔNG CẦN REFRESH TOKEN
-// ==========================================
-
 const isAuthRequest = (endpoint) => {
     const path = endpoint
         .split('?')[0]
@@ -25,10 +22,7 @@ const isAuthRequest = (endpoint) => {
     ].includes(path);
 };
 
-// ==========================================
 // KIỂM TRA ACCESS TOKEN
-// ==========================================
-
 export const isTokenExpired = (token) => {
     if (!token) return true;
 
@@ -59,10 +53,7 @@ export const isTokenExpired = (token) => {
     }
 };
 
-// ==========================================
 // XỬ LÝ PHIÊN ĐĂNG NHẬP HẾT HẠN
-// ==========================================
-
 export const handleSessionExpired = () => {
     console.warn('[AUTH] Phiên đăng nhập hết hạn');
 
@@ -79,10 +70,7 @@ export const handleSessionExpired = () => {
     }
 };
 
-// ==========================================
 // REFRESH TOKEN
-// ==========================================
-
 export const refreshToken = async () => {
     if (refreshPromise) {
         console.log('[AUTH] Chờ Refresh Token...');
@@ -172,10 +160,7 @@ export const refreshToken = async () => {
     return refreshPromise;
 };
 
-// ==========================================
 // KIỂM TRA REQUEST BỊ HỦY
-// ==========================================
-
 const checkCanceled = (signal) => {
     if (signal?.aborted) {
         throw new axios.CanceledError(
@@ -184,10 +169,7 @@ const checkCanceled = (signal) => {
     }
 };
 
-// ==========================================
 // API DÙNG CHUNG
-// ==========================================
-
 export const request = async (
     method,
     endpoint,
@@ -210,10 +192,7 @@ export const request = async (
 
     checkCanceled(config.signal);
 
-    // ======================================
     // CHỈ KIỂM TRA REFRESH MỘT LẦN
-    // ======================================
-
     if (!skipRefresh && hasSession) {
         if (refreshPromise) {
             token = await refreshPromise;
@@ -232,10 +211,7 @@ export const request = async (
 
     checkCanceled(config.signal);
 
-    // ======================================
     // HEADER
-    // ======================================
-
     const headers = {
         ...config.headers,
     };
@@ -257,10 +233,7 @@ export const request = async (
         timeout: config.timeout ?? 15000,
     };
 
-    // ======================================
     // GỌI API
-    // ======================================
-
     try {
         return await axios(requestConfig);
     } catch (error) {
@@ -288,10 +261,7 @@ export const request = async (
             throw error;
         }
 
-        // ==================================
         // REFRESH KHI BACKEND TRẢ VỀ 401
-        // ==================================
-
         let newToken;
 
         const currentToken = getCookie('token');
@@ -320,10 +290,7 @@ export const request = async (
     }
 };
 
-// ==========================================
 // HTTP METHODS
-// ==========================================
-
 const apiClient = {
     get: (endpoint, config = {}) =>
         request('GET', endpoint, null, config),

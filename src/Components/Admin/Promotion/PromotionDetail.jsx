@@ -1,58 +1,57 @@
 import React from 'react';
 import { money } from './promotionUtils';
 import Status from './PromotionStatus';
-
-export default function PromotionDetail({ item }) {
+export default function PromotionDetail({ item: p }) {
     const rows = [
-        ['Mã khuyến mãi', item.idPromotion],
-        ['Tên', item.name],
-        ['Mô tả', item.description],
-        ['Mức giảm', `${item.discountValue ?? '—'}%`],
-        ['Giảm tối đa', money(item.maxDiscount)],
-        ['Đơn tối thiểu', money(item.minOrderValue)],
-        ['Số lượng', item.totalQuantity],
-        ['Bắt đầu', item.startDate],
-        ['Kết thúc', item.endDate],
-        ['Trạng thái', <Status value={item.promotionStatus} />],
-        ['Ngày tạo', item.created_at],
-        ['Cập nhật', item.updated_at],
+        ['Mã khuyến mãi', p.idPromotion],
+        ['Tên', p.name],
+        ['Mô tả', p.description],
+        ['Mức giảm', `${p.discountValue ?? '—'}%`],
+        ['Giảm tối đa', money(p.maxDiscount)],
+        ['Đơn tối thiểu', money(p.minOrderValue)],
+        ['Số lượng', p.totalQuantity],
+        ['Bắt đầu', p.startDate],
+        ['Kết thúc', p.endDate],
+        ['Trạng thái', <Status value={p.promotionStatus} />],
+        ['Ngày tạo', p.created_at],
+        ['Cập nhật', p.updated_at],
     ];
     return (
-        <>
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-orange-50 p-6 text-orange-900">
-                <div>
-                    <p className="text-xs font-semibold uppercase tracking-wider">Chương trình ưu đãi</p>
-                    <h3 className="mt-2 text-xl font-bold">{item.name}</h3>
-                    <div className="mt-2">
-                        <Status value={item.promotionStatus} />
-                    </div>
+        <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-orange-50 p-6 text-orange-900">
+                <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase">Chương trình ưu đãi</p>
+                    <h3 className="my-2 break-words text-xl font-bold">{p.name}</h3>
+                    <Status value={p.promotionStatus} />
                 </div>
-                <div className="text-right">
-                    <p className="text-xs">Giảm đến</p>
-                    <p className="text-5xl font-extrabold">{item.discountValue ?? '—'}%</p>
-                </div>
+                <strong className="text-4xl">{p.discountValue ?? '—'}%</strong>
             </div>
-            <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {rows.map(([label, value]) => (
-                    <div key={label} className="min-w-0 rounded-xl border border-slate-100 bg-slate-50 p-3">
-                        <dt className="text-xs text-gray-500">{label}</dt>
-                        <dd className="mt-1 break-words text-sm font-medium">{value ?? '—'}</dd>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="mb-4 font-bold">Thông tin chi tiết</h3>
+                <dl className="grid gap-3 sm:grid-cols-2">
+                    {rows.map(([label, value]) => (
+                        <div key={label} className="min-w-0 rounded-xl bg-slate-50 p-3">
+                            <dt className="text-xs text-slate-500">{label}</dt>
+                            <dd className="mt-1 break-all text-sm font-medium">{value ?? '—'}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </section>
+            <section className="rounded-2xl border border-slate-200 bg-white p-5">
+                <h3 className="mb-3 font-bold">Dịch vụ áp dụng ({p.promotionServiceDTOS?.length || 0})</h3>
+                {(p.promotionServiceDTOS || []).map((s, i) => (
+                    <div
+                        key={s.idPromotionService || s.id_service || i}
+                        className="mb-2 rounded-xl border border-slate-200 p-3 text-sm"
+                    >
+                        <p className="font-semibold">{s.nameService}</p>
+                        <p className="break-all text-xs text-slate-500">
+                            {s.id_service} · {s.created_at}
+                        </p>
                     </div>
                 ))}
-            </dl>
-            <h3 className="mb-2 mt-4 text-sm font-semibold">Dịch vụ áp dụng</h3>
-            {(item.promotionServiceDTOS || []).map((s) => (
-                <div
-                    key={s.idPromotionService || s.id_service}
-                    className="mb-2 break-words rounded-xl border border-slate-200 p-3 text-sm font-medium"
-                >
-                    {s.nameService}
-                    <div className="text-xs text-gray-500">
-                        {s.id_service} · {s.created_at}
-                    </div>
-                </div>
-            ))}
-            {!item.promotionServiceDTOS?.length && <p className="text-sm text-gray-500">Không có dữ liệu dịch vụ.</p>}
-        </>
+                {!p.promotionServiceDTOS?.length && <p className="text-sm text-slate-500">Không có dữ liệu dịch vụ.</p>}
+            </section>
+        </div>
     );
 }

@@ -1,46 +1,42 @@
 import React from 'react';
 import { Receipt } from 'lucide-react';
 import InfoItem from './InfoItem.jsx';
-import InvoiceDetailTable from './InvoiceDetailTable.jsx';
+import InvoiceDetailTable, { money } from './InvoiceDetailTable.jsx';
 export default function RequestInvoice({ detail }) {
+    const inv = detail.invoices;
     return (
-        <div className="rounded-lg border border-gray-200 bg-gray-50/70 p-4">
-            {/* HEADER */}
-            <div className="mb-2 flex items-center gap-2">
-                <Receipt size={16} className="text-gray-700" />
-                <p className="font-semibold text-gray-800">Hóa đơn</p>
-            </div>
-
-            {/* INFO */}
-            <div className="mb-2 grid grid-cols-2 gap-y-1 text-sm">
-                <InfoItem label="Mã hóa đơn" value={detail.invoices.id_invoices} />
-                <InfoItem label="Phương thức thanh toán" value={detail.invoices.payment_method ?? '—'} />
-
-                <InfoItem
-                    label="Trạng thái thanh toán"
-                    value={
-                        detail.invoices.name_status === 'PAID' ? (
-                            <span className="font-medium text-green-600">Đã thanh toán</span>
-                        ) : (
-                            <span className="font-medium text-red-600">Chưa thanh toán</span>
-                        )
-                    }
-                />
-
-                <InfoItem
-                    label="Tổng tiền"
-                    value={
-                        <span className="font-semibold text-green-600">
-                            {detail.invoices.total_amount.toLocaleString()} VND
-                        </span>
-                    }
-                />
-
-                <InfoItem label="Ngày thanh toán" value={detail.invoices.paid_at} />
-            </div>
-
-            {/* CHI TIẾT HÓA ĐƠN */}
-            {detail.invoices.detailInvoiceDTOS?.length > 0 && <InvoiceDetailTable detail={detail} />}
-        </div>
+        <section className="rounded-2xl border bg-white p-4">
+            <h4 className="mb-3 flex items-center gap-2 font-bold text-slate-800">
+                <Receipt size={19} className="text-orange-500" /> Hóa đơn
+            </h4>
+            {!inv ? (
+                <p className="text-sm text-slate-500">Chưa có hóa đơn</p>
+            ) : (
+                <>
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <InfoItem label="Mã hóa đơn" value={inv.id_invoices} />
+                        <InfoItem label="Phương thức thanh toán" value={inv.payment_method} />
+                        <InfoItem
+                            label="Trạng thái thanh toán"
+                            value={
+                                <span className={inv.name_status === 'PAID' ? 'text-emerald-600' : 'text-slate-600'}>
+                                    {inv.name_status === 'PAID'
+                                        ? 'Đã thanh toán'
+                                        : inv.name_status === 'UNPAID'
+                                          ? 'Chưa thanh toán'
+                                          : inv.name_status || '—'}
+                                </span>
+                            }
+                        />
+                        <InfoItem label="Ngày thanh toán" value={inv.paid_at} />
+                    </div>
+                    {inv.detailInvoiceDTOS?.length > 0 && <InvoiceDetailTable detail={detail} />}
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-orange-50 p-4">
+                        <span className="font-medium text-slate-700">Tổng tiền</span>
+                        <strong className="text-xl text-orange-600">{money(inv.total_amount)}</strong>
+                    </div>
+                </>
+            )}
+        </section>
     );
 }

@@ -1,13 +1,18 @@
 import React from 'react';
 import Field from './FormField';
 import Footer from './FormFooter';
-import { input, statuses, money } from './voucherUtils';
+import { input, statuses, money, btn } from './voucherUtils';
 import useVoucherForm from './useVoucherForm';
-export default function VoucherForm({ item, save, close, busy, statusOptions, statusLoading, statusError }) {
- const { form, promotions, loading, error, validation, change, selected, submit } = useVoucherForm({ item, save, statusOptions, statusLoading, statusError });
+export default function VoucherForm(props) {
+    const { item, close, busy, statusOptions, statusLoading, statusError } = props;
+    const { form, promotions, loading, error, validation, change, selected, submit, retry } = useVoucherForm(props);
     return (
         <form onSubmit={submit} className="space-y-5">
-            <fieldset disabled={busy || loading || !!error} className="space-y-4">
+            <fieldset
+                disabled={busy || loading || !!error}
+                className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5"
+            >
+                <h3 className="font-semibold">01 · Thông tin voucher</h3>
                 <div className="grid gap-4 sm:grid-cols-2">
                     <Field label="Mã voucher">
                         <input
@@ -26,9 +31,7 @@ export default function VoucherForm({ item, save, close, busy, statusOptions, st
                             value={form.status}
                             onChange={(e) => change('status', e.target.value)}
                         >
-                            <option value="" disabled>
-                                {statusLoading ? 'Đang tải trạng thái...' : 'Chọn trạng thái'}
-                            </option>
+                            <option value="">Chọn trạng thái</option>
                             {statusOptions.map((k) => (
                                 <option key={k} value={k}>
                                     {statuses[k]?.[0] || k}
@@ -36,31 +39,26 @@ export default function VoucherForm({ item, save, close, busy, statusOptions, st
                             ))}
                         </select>
                     </Field>
-                    <Field label="Số lượt sử dụng tối đa">
-                        <input
-                            className={input}
-                            required
-                            type="number"
-                            min="1"
-                            step="1"
-                            value={form.maxUsage}
-                            onChange={(e) => change('maxUsage', e.target.value)}
-                        />
-                    </Field>
-                    <Field label="Số lượt đã sử dụng">
-                        <input
-                            className={input}
-                            required
-                            type="number"
-                            min="0"
-                            max={form.maxUsage}
-                            step="1"
-                            value={form.usedCount}
-                            onChange={(e) => change('usedCount', e.target.value)}
-                        />
-                    </Field>
+                    {[
+                        ['maxUsage', 'Số lượt sử dụng tối đa', 1],
+                        ['usedCount', 'Số lượt đã sử dụng', 0],
+                    ].map(([k, l, min]) => (
+                        <Field key={k} label={l}>
+                            <input
+                                required
+                                type="number"
+                                min={min}
+                                max={k === 'usedCount' ? form.maxUsage : undefined}
+                                step="1"
+                                className={input}
+                                value={form[k]}
+                                onChange={(e) => change(k, e.target.value)}
+                            />
+                        </Field>
+                    ))}
                 </div>
-                <Field label="Chương trình khuyến mãi">
+                <h3 className="border-t pt-4 font-semibold">02 · Chương trình khuyến mãi</h3>
+                <Field label="Chương trình">
                     <select
                         required
                         className={input}
@@ -68,9 +66,10 @@ export default function VoucherForm({ item, save, close, busy, statusOptions, st
                         onChange={(e) => change('promotionId', e.target.value)}
                     >
                         <option value="">{loading ? 'Đang tải...' : 'Chọn chương trình'}</option>
-                        {item?.idPromotion && !promotions.some((p) => p.idPromotion === item.idPromotion) && (
-                            <option value={item.idPromotion}>{item.name || item.idPromotion}</option>
-                        )}
+                        {item?.idPromotion &&
+                            !promotions.some((p) => String(p.idPromotion) === String(item.idPromotion)) && (
+                                <option value={item.idPromotion}>{item.name || item.idPromotion}</option>
+                            )}
                         {promotions.map((p) => (
                             <option key={p.idPromotion} value={p.idPromotion}>
                                 {p.name} — {p.discountValue}%
@@ -79,21 +78,28 @@ export default function VoucherForm({ item, save, close, busy, statusOptions, st
                     </select>
                 </Field>
                 {selected && (
-                    <div className="rounded-2xl bg-orange-50 p-4">
+                    <div className="rounded-xl bg-orange-50 p-4">
                         <p className="font-bold text-orange-700">
                             Giảm {selected.discountValue}% · {selected.name}
                         </p>
-                        <p className="mt-2 text-sm text-slate-600">
+                        <p className="mt-2 text-sm">
                             Tối đa {money(selected.maxDiscount)} · Đơn từ {money(selected.minOrderValue)}
                         </p>
-                        <p className="mt-1 text-xs text-slate-500">
+                        <p className="text-xs text-slate-500">
                             {selected.startDate} – {selected.endDate}
                         </p>
                     </div>
                 )}
             </fieldset>
             {(error || validation || statusError) && (
-                <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">{error || validation || statusError}</p>
+                <div role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-700">
+                    {error || validation || statusError}
+                    {error && (
+                        <button type="button" className={btn} onClick={() => retry((n) => n + 1)}>
+                            Thử lại
+                        </button>
+                    )}
+                </div>
             )}
             <Footer
                 close={close}

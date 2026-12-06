@@ -1,36 +1,51 @@
 import React from 'react';
-import { LineChart, Line, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer, Legend } from 'recharts';
+import { AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ResponsiveContainer } from 'recharts';
 export default function MonthlyChart({ dataMonth }) {
+    const gradientId = React.useId();
     return (
         <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={dataMonth}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#444" />
-
-                <XAxis dataKey="month" stroke="#ddd" />
-                <YAxis stroke="#ddd" />
-
+            <AreaChart data={dataMonth} margin={{ top: 15, right: 20, left: 0, bottom: 8 }}>
+                <defs>
+                    <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#f97316" stopOpacity={0.23} />
+                        <stop offset="100%" stopColor="#f97316" stopOpacity={0.02} />
+                    </linearGradient>
+                </defs>
+                <CartesianGrid vertical={false} strokeDasharray="4 4" stroke="#e2e8f0" />
+                <XAxis
+                    dataKey="month"
+                    tick={{ fill: '#64748b', fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickMargin={10}
+                />
+                <YAxis
+                    allowDecimals={false}
+                    width={48}
+                    tick={{ fill: '#64748b', fontSize: 12 }}
+                    axisLine={false}
+                    tickLine={false}
+                />
                 <Tooltip
                     contentStyle={{
-                        background: '#1e1e1e',
-                        border: '1px solid #F97316',
+                        background: '#fff',
+                        border: '1px solid #e2e8f0',
+                        borderRadius: 12,
+                        boxShadow: '0 8px 24px #0f172a12',
                     }}
-                    labelStyle={{ color: '#fff' }}
+                    formatter={(v) => [Number(v).toLocaleString('vi-VN'), 'Số đơn']}
                 />
-
-                <Legend />
-
-                <Line
+                <Area
+                    type="monotone"
                     dataKey="totalRequest"
                     name="Tổng đơn"
-                    stroke="#F97316"
+                    stroke="#f97316"
                     strokeWidth={3}
-                    dot={{
-                        fill: '#F97316',
-                        strokeWidth: 2,
-                        r: 5,
-                    }}
+                    fill={`url(#${gradientId})`}
+                    dot={{ r: 4, fill: '#fff', stroke: '#f97316', strokeWidth: 2 }}
+                    activeDot={{ r: 6 }}
                 />
-            </LineChart>
+            </AreaChart>
         </ResponsiveContainer>
     );
 }

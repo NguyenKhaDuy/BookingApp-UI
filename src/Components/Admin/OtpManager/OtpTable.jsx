@@ -1,55 +1,71 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { Inbox, Loader2, AlertCircle } from 'lucide-react';
 import OtpRow from './OtpRow';
-
-export default function OtpTable({ list, selectedKeys, toggleSelectAll, toggleSelectOne }) {
-    const isAllSelected =
-        list.length > 0 && list.every((item) => item.rowKey != null && selectedKeys.includes(item.rowKey));
-
-    const selectAllRef = React.useRef(null);
-    React.useEffect(() => {
-        if (selectAllRef.current) selectAllRef.current.indeterminate = selectedKeys.length > 0 && !isAllSelected;
-    }, [selectedKeys, isAllSelected]);
-
+export default function OtpTable({
+    filtered,
+    selectedKeys,
+    toggleSelectAll,
+    toggleSelectOne,
+    loading,
+    deleting,
+    error,
+    refresh,
+}) {
+    const keys = filtered.filter((x) => x.canDelete).map((x) => x.rowKey);
+    const all = keys.length > 0 && keys.every((k) => selectedKeys.includes(k));
+    const some = keys.some((k) => selectedKeys.includes(k));
+    const ref = useRef(null);
+    useEffect(() => {
+        if (ref.current) ref.current.indeterminate = some && !all;
+    }, [some, all]);
     return (
-        <div className="w-full overflow-x-auto">
-            <table className="w-full text-left text-sm text-gray-600">
-                <thead className="bg-gray-100 text-xs uppercase text-gray-700">
+        <div className="overflow-x-auto">
+            <table className="w-full min-w-[850px] text-left text-sm">
+                <thead className="border-y bg-slate-50 text-xs font-semibold uppercase text-slate-500">
                     <tr>
-                        <th className="px-3 py-3 text-center">
+                        <th className="p-4 text-center">
                             <input
+                                ref={ref}
                                 type="checkbox"
-                                ref={selectAllRef}
-                                disabled={list.length === 0}
-                                checked={isAllSelected}
+                                aria-label="Chọn tất cả OTP hợp lệ đang hiển thị"
+                                checked={all}
+                                disabled={!keys.length || loading || deleting}
                                 onChange={toggleSelectAll}
-                                className="h-5 w-5 cursor-pointer accent-orange-600"
+                                className="h-4 w-4 accent-orange-500"
                             />
                         </th>
-
-                        <th className="px-4 py-3">User</th>
-                        <th className="px-4 py-3">OTP</th>
-                        <th className="px-4 py-3">Trạng thái</th>
-                        <th className="px-4 py-3">Hết hạn</th>
-                        <th className="px-4 py-3">Tạo lúc</th>
+                        {['Người dùng', 'Mã OTP', 'Trạng thái', 'Hết hạn', 'Ngày tạo'].map((x) => (
+                            <th key={x} className="px-4 py-3">
+                                {x}
+                            </th>
+                        ))}
                     </tr>
                 </thead>
-
                 <tbody>
-                    {list.map((item) => (
-                        <OtpRow
-                            key={item.rowKey}
-                            item={item}
-                            selectedKeys={selectedKeys}
-                            toggleSelectOne={toggleSelectOne}
-                        />
-                    ))}
-
-                    {list.length === 0 && (
+                    {loading || error || !filtered.length ? (
                         <tr>
-                            <td colSpan={6} className="py-4 text-center text-gray-500">
-                                Không có dữ liệu
+                            <td colSpan={6} className="p-12 text-center text-slate-500">
+                                <div className="flex flex-col items-center gap-2">
+                                    {loading ? (
+                                        <Loader2 className="animate-spin text-orange-500" />
+                                    ) : error ? (
+                                        <AlertCircle className="text-red-500" />
+                                    ) : (
+                                        <Inbox />
+                                    )}
+                                    {loading ? 'Đang tải dữ liệu...' : error || 'Không có OTP phù hợp'}
+                                    {error && !loading && (
+                                        <button onClick={refresh} className="text-orange-600">
+                                            Thử lại
+                                        </button>
+                                    )}
+                                </div>
                             </td>
                         </tr>
+                    ) : (
+                        filtered.map((item) => (
+                            <OtpRow key={item.rowKey} {...{ item, selectedKeys, toggleSelectOne, deleting }} />
+                        ))
                     )}
                 </tbody>
             </table>

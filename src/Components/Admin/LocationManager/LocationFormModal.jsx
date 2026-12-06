@@ -1,26 +1,74 @@
-import React from 'react';
-import { X } from 'lucide-react';
+import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { X, MapPin, Trash2, Loader2 } from 'lucide-react';
 import LocationSelectFields from './LocationSelectFields.jsx';
 export default function LocationFormModal(props) {
-    const { closeModal, editing, handleSave } = props;
-    return (
-        <div className="fixed inset-0 z-50 !mt-0 flex items-center justify-center bg-black/40 backdrop-blur-sm">
-            <div className="relative w-[460px] rounded-2xl border border-gray-100 bg-white p-6 shadow-2xl">
-                <button onClick={closeModal} className="absolute right-3 top-3 text-gray-400 hover:text-gray-700">
-                    <X size={22} />
-                </button>
-
-                <h3 className="mb-4 text-xl font-semibold">{editing ? 'Chỉnh sửa vị trí' : 'Thêm vị trí mới'}</h3>
-
-                <LocationSelectFields {...props} />
-
-                <button
-                    onClick={handleSave}
-                    className="mt-5 w-full rounded-lg bg-orange-600 py-2.5 text-sm font-medium text-white hover:bg-orange-700"
-                >
-                    {editing ? 'Lưu thay đổi' : 'Thêm mới'}
-                </button>
+    const { loading } = props;
+    const close = props.closeModal;
+    useEffect(() => {
+        const old = document.body.style.overflow;
+        document.body.style.overflow = 'hidden';
+        return () => {
+            document.body.style.overflow = old;
+        };
+    }, []);
+    useEffect(() => {
+        const fn = (e) => {
+            if (e.key === 'Escape' && !loading) close();
+        };
+        window.addEventListener('keydown', fn);
+        return () => window.removeEventListener('keydown', fn);
+    }, [loading, close]);
+    return createPortal(
+        <div
+            onClick={() => !loading && close()}
+            className="fixed inset-0 z-[9999] !m-0 flex items-center justify-center bg-black/50 p-4"
+        >
+            <div
+                role="dialog"
+                aria-modal="true"
+                aria-label="Thông tin vị trí"
+                onClick={(e) => e.stopPropagation()}
+                className="flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+            >
+                <header className="flex shrink-0 items-center gap-3 border-b p-5">
+                    <div className="rounded-xl bg-orange-50 p-3 text-orange-500">
+                        <MapPin size={24} />
+                    </div>
+                    <h3 className="flex-1 text-xl font-bold text-slate-800">
+                        {props.editing ? 'Chỉnh sửa vị trí' : 'Thêm vị trí mới'}
+                    </h3>
+                    <button aria-label="Đóng" disabled={loading} onClick={close}>
+                        <X size={20} />
+                    </button>
+                </header>
+                <div className="min-h-0 overflow-y-auto p-5">
+                    <LocationSelectFields {...props} />
+                </div>
+                <footer className="flex shrink-0 justify-end gap-2 border-t bg-slate-50 p-4">
+                    <button
+                        disabled={loading}
+                        onClick={close}
+                        className="rounded-xl border bg-white px-4 py-2.5 text-sm"
+                    >
+                        Hủy bỏ
+                    </button>
+                    <button
+                        disabled={
+                            loading ||
+                            props.addressLoading ||
+                            !props.form.province ||
+                            !props.form.district ||
+                            !props.form.ward
+                        }
+                        onClick={props.handleSave}
+                        className="flex items-center gap-2 rounded-xl bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50"
+                    >
+                        {loading && <Loader2 size={16} className="animate-spin" />}Lưu vị trí
+                    </button>
+                </footer>
             </div>
-        </div>
+        </div>,
+        document.body,
     );
 }

@@ -11,7 +11,7 @@ export default function Pagination({ page, totalPages, onChange, loading }) {
     return (
         <div className="flex flex-wrap items-center gap-1.5">
             <button
-                disabled={page <= 1 || loading}
+                aria-label="Trang trước" disabled={page <= 1 || loading}
                 onClick={() => onChange(page - 1)}
                 className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
             >
@@ -24,10 +24,10 @@ export default function Pagination({ page, totalPages, onChange, loading }) {
 
                     <button
                         disabled={loading}
-                        onClick={() => onChange(number)}
+                        aria-current={page === number ? 'page' : undefined} onClick={() => onChange(number)}
                         className={`h-9 min-w-[36px] rounded-lg px-2 text-sm font-semibold transition ${
                             page === number
-                                ? 'bg-orange-600 text-white'
+                                ? 'bg-orange-500 text-white'
                                 : 'border border-slate-200 text-slate-600 hover:bg-orange-50'
                         }`}
                     >
@@ -37,7 +37,7 @@ export default function Pagination({ page, totalPages, onChange, loading }) {
             ))}
 
             <button
-                disabled={page >= totalPages || loading}
+                aria-label="Trang sau" disabled={page >= totalPages || loading}
                 onClick={() => onChange(page + 1)}
                 className="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-40"
             >

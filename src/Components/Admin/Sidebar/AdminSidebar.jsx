@@ -1,5 +1,6 @@
 import {
-    Menu,
+    PanelLeftClose,
+    PanelLeftOpen,
     ClipboardList,
     Users,
     ChevronDown,
@@ -17,9 +18,6 @@ import {
     LogOut,
     CreditCard,
     BrainCircuit,
-    MessageSquareText,
-    BookOpen,
-    Tags,
     TicketPercent,
     Gift,
     UserRoundCog,
@@ -37,10 +35,7 @@ import LoadingOverlay from '../../../Layouts/LoadingOverLay/LoadingOverlay';
 
 import apiClient from '../../../utils/apiClient';
 
-// ==========================================
 // DANH SÁCH MENU
-// ==========================================
-
 const menu = [
     {
         key: 'dashboard',
@@ -51,23 +46,6 @@ const menu = [
         key: 'manage-ai',
         label: 'Quản lý AI',
         icon: BrainCircuit,
-        submenu: [
-            {
-                key: 'ai-intents',
-                label: 'Quản lý Intent',
-                icon: Tags,
-            },
-            {
-                key: 'ai-examples',
-                label: 'Intent Example',
-                icon: MessageSquareText,
-            },
-            {
-                key: 'ai-knowledge',
-                label: 'AI Knowledge',
-                icon: BookOpen,
-            },
-        ],
     },
     {
         key: 'users',
@@ -163,16 +141,8 @@ const menu = [
     },
 ];
 
-// ==========================================
 // ADMIN SIDEBAR
-// ==========================================
-
-export default function AdminSidebar({
-    active,
-    setActive,
-    open,
-    setOpen,
-}) {
+export default function AdminSidebar({ active, setActive, open, setOpen }) {
     const navigate = useNavigate();
 
     const { setUser } = useContext(UserContext);
@@ -182,14 +152,9 @@ export default function AdminSidebar({
 
     const [openSubmenus, setOpenSubmenus] = useState({});
 
-    // ======================================
     // TỰ ĐỘNG MỞ MENU CHA
-    // ======================================
-
     useEffect(() => {
-        const parent = menu.find((item) =>
-            item.submenu?.some((sub) => sub.key === active)
-        );
+        const parent = menu.find((item) => item.submenu?.some((sub) => sub.key === active));
 
         if (parent) {
             setOpenSubmenus((prev) => ({
@@ -199,10 +164,7 @@ export default function AdminSidebar({
         }
     }, [active]);
 
-    // ======================================
     // ĐÓNG / MỞ SUBMENU
-    // ======================================
-
     const toggleSubmenu = (key) => {
         if (!open) {
             setOpen(true);
@@ -210,22 +172,16 @@ export default function AdminSidebar({
 
         setOpenSubmenus((prev) => ({
             ...prev,
-            [key]: !prev[key],
+            [key]: !open || !prev[key],
         }));
     };
 
-    // ======================================
     // CHỌN MENU
-    // ======================================
-
     const handleSelect = (key) => {
         setActive(key);
     };
 
-    // ======================================
     // ĐĂNG XUẤT
-    // ======================================
-
     const handleLogout = async () => {
         if (loading) return;
 
@@ -250,194 +206,94 @@ export default function AdminSidebar({
             setUser(null);
 
             // Thông báo thành công
-            showToast(
-                'Đăng xuất thành công!',
-                'success'
-            );
+            showToast('Đăng xuất thành công!', 'success');
 
-            console.log(
-                '[LOGOUT]',
-                response.data?.message
-            );
+            console.log('[LOGOUT]', response?.data?.message);
 
             // Chuyển về trang đăng nhập
             navigate('/login', {
                 replace: true,
             });
         } catch (error) {
-            console.error(
-                '[LOGOUT ERROR]',
-                error.response?.data || error.message
-            );
+            console.error('[LOGOUT ERROR]', error.response?.data || error.message);
 
-            showToast(
-                error.response?.data?.message ||
-                    'Đăng xuất thất bại!',
-                'error'
-            );
+            showToast(error.response?.data?.message || 'Đăng xuất thất bại!', 'error');
         } finally {
             setLoading(false);
         }
     };
 
-    // ======================================
     // GIAO DIỆN
-    // ======================================
-
     return (
-        <div
-            className={`
-                ${open ? 'w-64' : 'w-20'}
-                bg-white border-r shadow-sm
-                h-screen fixed top-0 left-0
-                flex flex-col transition-all duration-300
-                z-40
-            `}
+        <aside
+            className={`${open ? 'w-64' : 'w-20'} fixed inset-y-0 left-0 z-40 flex h-screen flex-col border-r border-slate-200 bg-white shadow-sm transition-all duration-300`}
         >
-            {/* Header */}
             <div
-                className={`
-                    flex items-center gap-3 border-b
-                    ${open ? 'p-4' : 'p-2'}
-                    flex-none
-                `}
+                className={`relative flex h-[73px] shrink-0 items-center border-b border-slate-200 ${open ? 'gap-3 px-4' : 'justify-center'}`}
             >
-                <img
-                    src={logo}
-                    alt="KingTech"
-                    className="w-10 h-10 object-contain"
-                />
-
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-orange-100 bg-orange-50">
+                    <img src={logo} alt="KingTech" className="h-9 w-9 object-contain" />
+                </div>
                 {open && (
-                    <h1 className="text-xl font-semibold text-orange-500">
-                        King Tech
-                    </h1>
+                    <div className="min-w-0">
+                        <h1 className="text-xl font-bold tracking-tight text-slate-800">
+                            King<span className="text-orange-500">Tech</span>
+                        </h1>
+                        <p className="text-xs font-medium text-slate-400">Hệ thống quản trị</p>
+                    </div>
                 )}
+                <div className="absolute inset-x-0 bottom-0 h-[2px] bg-gradient-to-r from-orange-500 via-orange-300 to-transparent" />
             </div>
 
-            {/* Menu */}
-            <div className="flex-1 overflow-y-auto px-3 py-4 custom-scroll">
+            <nav aria-label="Menu quản trị" className="custom-scroll min-h-0 flex-1 overflow-y-auto px-3 py-4">
+                {open && (
+                    <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                        Menu quản trị
+                    </p>
+                )}
                 {menu.map((item) => {
                     const Icon = item.icon;
-
                     const hasSubmenu = Boolean(item.submenu);
-
-                    const childActive = item.submenu?.some(
-                        (sub) => sub.key === active
-                    );
-
-                    const isActive =
-                        active === item.key || childActive;
-
-                    const isExpanded = Boolean(
-                        openSubmenus[item.key]
-                    );
-
+                    const isActive = active === item.key || item.submenu?.some((sub) => sub.key === active);
+                    const isExpanded = Boolean(openSubmenus[item.key]);
                     return (
-                        <div
-                            key={item.key}
-                            className="mb-1"
-                        >
-                            {/* Menu cha */}
+                        <div key={item.key} className="mb-1">
                             <button
                                 type="button"
-                                title={
-                                    !open
-                                        ? item.label
-                                        : undefined
-                                }
-                                onClick={() => {
-                                    if (hasSubmenu) {
-                                        toggleSubmenu(item.key);
-                                    } else {
-                                        handleSelect(item.key);
-                                    }
-                                }}
-                                className={`
-                                    flex items-center justify-between
-                                    p-3 rounded-lg w-full
-                                    transition-colors text-left
-                                    ${
-                                        isActive
-                                            ? 'bg-orange-200 text-orange-700 font-medium'
-                                            : 'text-gray-700 hover:bg-orange-100'
-                                    }
-                                `}
+                                title={!open ? item.label : undefined}
+                                aria-label={item.label}
+                                aria-expanded={hasSubmenu ? open && isExpanded : undefined}
+                                aria-current={!hasSubmenu && isActive ? 'page' : undefined}
+                                onClick={() => (hasSubmenu ? toggleSubmenu(item.key) : handleSelect(item.key))}
+                                className={`relative flex min-h-[44px] w-full items-center rounded-xl text-left text-sm transition-colors ${open ? 'gap-3 px-3' : 'justify-center'} ${isActive ? 'bg-orange-50 font-semibold text-orange-600' : 'font-medium text-slate-600 hover:bg-slate-50 hover:text-orange-500'}`}
                             >
-                                <div className="flex items-center gap-3 min-w-0">
-                                    <Icon
-                                        size={20}
-                                        className="flex-shrink-0"
-                                    />
-
-                                    {open && (
-                                        <span className="truncate">
-                                            {item.label}
-                                        </span>
-                                    )}
-                                </div>
-
-                                {hasSubmenu && open && (
+                                {isActive && (
+                                    <span className="absolute bottom-2 left-0 top-2 w-[3px] rounded-r-full bg-orange-500" />
+                                )}
+                                <Icon size={20} strokeWidth={1.8} className="shrink-0" />
+                                {open && <span className="min-w-0 flex-1 truncate">{item.label}</span>}
+                                {open && hasSubmenu && (
                                     <ChevronDown
-                                        size={18}
-                                        className={`
-                                            flex-shrink-0
-                                            transition-transform
-                                            ${
-                                                isExpanded
-                                                    ? 'rotate-180'
-                                                    : ''
-                                            }
-                                        `}
+                                        size={16}
+                                        className={`shrink-0 transition-transform ${isExpanded ? 'rotate-180' : ''}`}
                                     />
                                 )}
                             </button>
-
-                            {/* Menu con */}
-                            {hasSubmenu && isExpanded && open && (
-                                <div
-                                    className="
-                                        ml-7 mt-1
-                                        flex flex-col gap-1
-                                        border-l-2 border-orange-100
-                                        pl-2
-                                    "
-                                >
+                            {open && hasSubmenu && isExpanded && (
+                                <div className="ml-5 mt-1 space-y-1 border-l border-orange-100 pl-3">
                                     {item.submenu.map((sub) => {
                                         const SubIcon = sub.icon;
-
-                                        const selected =
-                                            active === sub.key;
-
+                                        const selected = active === sub.key;
                                         return (
                                             <button
                                                 key={sub.key}
                                                 type="button"
-                                                onClick={() =>
-                                                    handleSelect(
-                                                        sub.key
-                                                    )
-                                                }
-                                                className={`
-                                                    flex items-center gap-2
-                                                    text-sm p-2 rounded-lg
-                                                    w-full text-left
-                                                    transition-colors
-                                                    ${
-                                                        selected
-                                                            ? 'bg-orange-200 text-orange-700 font-medium'
-                                                            : 'text-gray-600 hover:bg-orange-100'
-                                                    }
-                                                `}
+                                                onClick={() => handleSelect(sub.key)}
+                                                aria-current={selected ? 'page' : undefined}
+                                                className={`flex min-h-[38px] w-full items-center gap-2 rounded-lg px-3 text-left text-sm transition-colors ${selected ? 'bg-orange-50 font-semibold text-orange-600' : 'text-slate-500 hover:bg-slate-50 hover:text-orange-500'}`}
                                             >
-                                                <SubIcon
-                                                    size={17}
-                                                    className="flex-shrink-0"
-                                                />
-
-                                                <span>
-                                                    {sub.label}
-                                                </span>
+                                                <SubIcon size={17} strokeWidth={1.8} className="shrink-0" />
+                                                <span className="truncate">{sub.label}</span>
                                             </button>
                                         );
                                     })}
@@ -446,52 +302,31 @@ export default function AdminSidebar({
                         </div>
                     );
                 })}
+            </nav>
 
-                {/* Đăng xuất */}
+            <div className="shrink-0 space-y-2 border-t border-slate-100 bg-white p-3">
                 <button
                     type="button"
                     onClick={handleLogout}
                     disabled={loading}
-                    title={!open ? 'Đăng xuất' : undefined}
-                    className="
-                        flex items-center gap-3 w-full
-                        p-3 mt-3 text-gray-700
-                        hover:bg-red-100 hover:text-red-600
-                        rounded-lg transition-colors
-                        disabled:opacity-50
-                        disabled:cursor-not-allowed
-                    "
+                    title="Đăng xuất"
+                    className={`flex h-11 w-full items-center rounded-xl text-sm font-semibold text-red-500 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 ${open ? 'gap-3 px-3' : 'justify-center'}`}
                 >
-                    <LogOut
-                        size={20}
-                        className="flex-shrink-0"
-                    />
-
-                    {open && (
-                        <span>
-                            {loading
-                                ? 'Đang đăng xuất...'
-                                : 'Đăng xuất'}
-                        </span>
-                    )}
+                    <LogOut size={20} strokeWidth={1.8} className="shrink-0" />
+                    {open && <span>{loading ? 'Đang đăng xuất...' : 'Đăng xuất'}</span>}
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setOpen(!open)}
+                    title={open ? 'Thu gọn menu' : 'Mở rộng menu'}
+                    aria-label={open ? 'Thu gọn menu' : 'Mở rộng menu'}
+                    className={`flex h-10 w-full items-center rounded-xl border border-slate-200 bg-slate-50 text-sm font-medium text-slate-500 transition hover:border-orange-200 hover:bg-orange-50 hover:text-orange-600 ${open ? 'gap-3 px-3' : 'justify-center'}`}
+                >
+                    {open ? <PanelLeftClose size={19} /> : <PanelLeftOpen size={19} />}
+                    {open && <span>Thu gọn menu</span>}
                 </button>
             </div>
-
-            {/* Toggle Sidebar */}
-            <button
-                type="button"
-                onClick={() => setOpen(!open)}
-                className="
-                    flex-none mx-auto mb-3
-                    bg-white border p-2 rounded-full shadow
-                    hover:bg-gray-100
-                "
-            >
-                <Menu size={18} />
-            </button>
-
-            {/* Loading */}
             <LoadingOverlay show={loading} />
-        </div>
+        </aside>
     );
 }

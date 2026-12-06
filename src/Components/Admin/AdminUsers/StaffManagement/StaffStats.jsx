@@ -13,8 +13,8 @@ export default function StaffStats({ staffs, totalPages }) {
             title: 'Nhân viên trên trang',
             value: staffs.length,
             icon: Users,
-            color: 'text-blue-600',
-            background: 'bg-blue-50',
+            color: 'text-orange-600',
+            background: 'bg-orange-50',
         },
         {
             title: 'Đang hoạt động',
@@ -40,30 +40,30 @@ export default function StaffStats({ staffs, totalPages }) {
     ];
 
     return (
-        <div className="grid min-w-0 grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {stats.map((item) => {
                 const Icon = item.icon;
 
                 return (
                     <div
                         key={item.title}
-                        className="rounded-2xl border border-slate-200 bg-white p-3 shadow-sm transition hover:shadow-md"
+                        className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:shadow-md"
                     >
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-sm font-medium text-slate-500">{item.title}</p>
 
-                                <h3 className="mt-1 text-2xl font-bold text-slate-900">{item.value}</h3>
+                                <h3 className="mt-1 text-3xl font-bold text-slate-900">{item.value}</h3>
                             </div>
 
                             <div
-                                className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl ${item.background}`}
+                                className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl ${item.background}`}
                             >
                                 <Icon size={23} className={item.color} />
                             </div>
                         </div>
 
-                        <p className="mt-3 text-xs text-slate-400">Dữ liệu quản lý nhân viên</p>
+                        
                     </div>
                 );
             })}

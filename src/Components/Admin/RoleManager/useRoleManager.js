@@ -1,244 +1,134 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import apiClient from '../../../utils/apiClient';
 import { useToast } from '../../../Context/ToastContext';
 
 export default function useRoleManager() {
     const { showToast } = useToast();
-
     const [roles, setRoles] = useState([]);
-    const [loading, setLoading] = useState(false);
-
-    const [modalOpen, setModalOpen] = useState(false);
-    const [editData, setEditData] = useState(null);
-
+    const [loading, setLoading] = useState(true);
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [search, setSearch] = useState('');
     const [page, setPage] = useState(0);
     const [totalPages, setTotalPages] = useState(0);
-
+    const [modalOpen, setModalOpen] = useState(false);
+    const [editData, setEditData] = useState(null);
     const [roleName, setRoleName] = useState('');
-
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [deleteId, setDeleteId] = useState(null);
-
-    // ==========================================
-    // LẤY DANH SÁCH QUYỀN
-    // ==========================================
-
-    const loadData = async (pageIndex = 0, signal) => {
+    const task = useRef(null);
+    const lock = useRef(false);
+    const message = (e, fallback) => e.response?.data?.message || fallback;
+    const loadData = async (index = 0) => {
+        task.current?.abort();
+        const controller = new AbortController();
+        task.current = controller;
+        setLoading(true);
+        setError('');
         try {
-            setLoading(true);
-
-            const res = await apiClient.get('/admin/role/', {
-                params: {
-                    pageNo: pageIndex + 1,
-                },
-                signal,
+            const { data } = await apiClient.get('/admin/role/', {
+                params: { pageNo: index + 1 },
+                signal: controller.signal,
             });
-
-            if (signal?.aborted) return;
-
-            const json = res.data;
-
-            setRoles(
-                Array.isArray(json?.data) ? json.data : []
-            );
-
-            setTotalPages(
-                Number(json?.total_page) || 0
-            );
-
-            setPage(pageIndex);
-        } catch (error) {
-            if (
-                signal?.aborted ||
-                error.code === 'ERR_CANCELED'
-            ) {
-                return;
+            if (controller.signal.aborted) return;
+            const pages = Math.max(0, Number(data?.total_page) || 0);
+            if (index >= Math.max(1, pages)) return await loadData(Math.max(0, pages - 1));
+            setRoles(Array.isArray(data?.data) ? data.data : []);
+            setTotalPages(pages);
+            setPage(index);
+        } catch (e) {
+            if (!controller.signal.aborted && e.code !== 'ERR_CANCELED') {
+                setError(message(e, 'Không thể tải danh sách vai trò.'));
+                setRoles([]);
             }
-
-            console.error('LOAD ROLE ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Không thể tải dữ liệu Role!',
-                'error'
-            );
         } finally {
-            if (!signal?.aborted) {
-                setLoading(false);
-            }
+            if (!controller.signal.aborted) setLoading(false);
         }
     };
-
-    // ==========================================
-    // KHỞI TẠO DỮ LIỆU
-    // ==========================================
-
     useEffect(() => {
-        const controller = new AbortController();
-
-        loadData(0, controller.signal);
-
-        return () => controller.abort();
+        loadData();
+        return () => task.current?.abort();
     }, []);
-
-    // ==========================================
-    // MỞ MODAL THÊM QUYỀN
-    // ==========================================
-
     const openAdd = () => {
         setEditData(null);
         setRoleName('');
         setModalOpen(true);
     };
-
-    // ==========================================
-    // MỞ MODAL CẬP NHẬT QUYỀN
-    // ==========================================
-
     const openEdit = (item) => {
         setEditData(item);
         setRoleName(item.role_name || '');
         setModalOpen(true);
     };
-
-    // ==========================================
-    // THÊM / CẬP NHẬT QUYỀN
-    // ==========================================
-
-    const saveModal = async () => {
-        if (loading) return;
-
-        if (!roleName.trim()) {
-            showToast(
-                'Tên role không được để trống!',
-                'error'
-            );
-            return;
-        }
-
-        const payload = {
-            id_role: editData?.id_role,
-            role_name: roleName.trim(),
-        };
-
-        try {
-            setLoading(true);
-
-            if (editData) {
-                await apiClient.put(
-                    '/admin/role/',
-                    payload
-                );
-            } else {
-                await apiClient.post(
-                    '/admin/role/',
-                    payload
-                );
-            }
-
-            showToast(
-                editData
-                    ? 'Cập nhật thành công!'
-                    : 'Thêm mới thành công!',
-                'success'
-            );
-
-            setModalOpen(false);
-
-            await loadData(page);
-        } catch (error) {
-            console.error('SAVE ROLE ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Lưu thất bại!',
-                'error'
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // ==========================================
-    // MỞ MODAL XÁC NHẬN XÓA
-    // ==========================================
-
     const openDeleteConfirm = (id) => {
         setDeleteId(id);
         setConfirmOpen(true);
     };
-
-    // ==========================================
-    // XÓA QUYỀN
-    // ==========================================
-
-    const deleteRole = async () => {
-        if (loading || deleteId == null) return;
-
+    const saveModal = async () => {
+        if (lock.current || loading) return;
+        if (!roleName.trim()) return showToast('Tên vai trò không được để trống!', 'error');
+        lock.current = true;
+        setBusy(true);
         try {
-            setLoading(true);
-
-            await apiClient.delete(
-                `/admin/role/id-role=${encodeURIComponent(deleteId)}`
-            );
-
-            showToast(
-                'Xóa Role thành công!',
-                'success'
-            );
-
-            setConfirmOpen(false);
-            setDeleteId(null);
-
-            // Quay về trang trước nếu xóa phần tử cuối cùng
-            const nextPage =
-                roles.length === 1 && page > 0
-                    ? page - 1
-                    : page;
-
-            await loadData(nextPage);
-        } catch (error) {
-            console.error('DELETE ROLE ERROR:', error);
-
-            showToast(
-                error.response?.data?.message ||
-                    'Xóa thất bại!',
-                'error'
-            );
+            const payload = { id_role: editData?.id_role, role_name: roleName.trim() };
+            if (editData) await apiClient.put('/admin/role/', payload);
+            else await apiClient.post('/admin/role/', payload);
+            showToast(editData ? 'Cập nhật thành công!' : 'Thêm mới thành công!', 'success');
+            setModalOpen(false);
+            await loadData(page);
+        } catch (e) {
+            showToast(message(e, 'Lưu thất bại!'), 'error');
         } finally {
-            setLoading(false);
+            lock.current = false;
+            setBusy(false);
         }
     };
-
-    // ==========================================
-    // RETURN
-    // ==========================================
-
+    const deleteRole = async () => {
+        if (lock.current || loading || deleteId == null) return;
+        lock.current = true;
+        setBusy(true);
+        try {
+            await apiClient.delete(`/admin/role/id-role=${encodeURIComponent(deleteId)}`);
+            showToast('Xóa vai trò thành công!', 'success');
+            setConfirmOpen(false);
+            setDeleteId(null);
+            await loadData(roles.length === 1 && page > 0 ? page - 1 : page);
+        } catch (e) {
+            showToast(message(e, 'Xóa thất bại!'), 'error');
+        } finally {
+            lock.current = false;
+            setBusy(false);
+        }
+    };
+    const filtered = roles.filter((r) =>
+        [r.id_role, r.role_name].some((v) =>
+            String(v ?? '')
+                .toLowerCase()
+                .includes(search.trim().toLowerCase()),
+        ),
+    );
     return {
         roles,
+        filtered,
         loading,
-
-        modalOpen,
-        setModalOpen,
-
-        editData,
-
+        busy,
+        error,
+        search,
+        setSearch,
         page,
         totalPages,
-
+        modalOpen,
+        setModalOpen,
+        editData,
         roleName,
         setRoleName,
-
         confirmOpen,
         setConfirmOpen,
-
+        deleteTarget: roles.find((r) => r.id_role === deleteId),
         loadData,
-
         openAdd,
         openEdit,
-        saveModal,
-
         openDeleteConfirm,
+        saveModal,
         deleteRole,
     };
 }
